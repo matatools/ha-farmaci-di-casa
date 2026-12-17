@@ -72,6 +72,7 @@ def clean_riga(r: dict) -> dict:
         "orari": [],
         "avviso": bool(r.get("avviso")) and modo != "bisogno",
         "gruppo": _str(r.get("gruppo"), 40).lower(),
+        "categoria": _str(r.get("categoria"), 40),
         "max_giorno": _num(r.get("max_giorno"), 1, 48),
         "nota": _str(r.get("nota"), 300),
     }

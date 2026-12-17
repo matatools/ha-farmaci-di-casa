@@ -39,6 +39,9 @@ function farmaciSubscribe(card, type, onMsg, onWait) {
   conn.addEventListener("ready", () => { const u = unsub; unsub = null; if (u) Promise.resolve().then(u).catch(() => {}); go(); });
   go();
 }
+const TIPI = ["Antidolorifici", "Antinfiammatori", "Antipiretici", "Lassativi", "Integratori", "Flebotonici", "Vitamine", "Antibiotici", "Gastroprotettori", "Antistaminici", "Pomate e creme", "Colliri"];
+const cap = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : "");
+const tipo = (r) => r.categoria || cap(r.gruppo) || "Altri farmaci";
 const CSS = `
 :host{display:block;color:var(--primary-text-color);--acc:#00875a;--red:var(--error-color,#d1242f);--amb:var(--warning-color,#c77700);--pk:color-mix(in srgb,#e0607e 12%,var(--card-background-color,#fff))}
 *{box-sizing:border-box;min-width:0}
@@ -55,8 +58,8 @@ button,.btn{font:inherit;font-size:15px;min-height:44px;border-radius:10px;borde
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{padding:16px}
 .ter{margin-bottom:22px}.ter:last-child{margin-bottom:0}
-.th{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:10px}
-.th h2{margin:0;font-size:22px;font-weight:700}.th .sub{flex:1}
+.th{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t b" "s s";gap:2px 12px;align-items:center;margin-bottom:10px}
+.th h2{grid-area:t;margin:0;font-size:22px;font-weight:700}.th .sub{grid-area:s}.th button{grid-area:b}
 .th button{min-height:36px;font-size:14px;padding:0 12px}
 .sub{font-size:14px;color:var(--secondary-text-color)}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
@@ -79,6 +82,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sc{font-size:13px;color:var(--secondary-text-color);border-top:1px dashed var(--divider-color);padding-top:6px;margin-top:2px}.sc b{color:var(--primary-text-color)}
 .lowbar{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--amb) 14%,transparent);color:var(--primary-text-color);font-size:14px}
 .sc.low{color:var(--amb);font-weight:600}.sc.low b{color:inherit}
+.tg{margin-bottom:14px}.tg:last-child{margin-bottom:0}
+.cath{margin:4px 0 8px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--acc)}.cath span{font-weight:400;text-transform:none;letter-spacing:0;color:var(--secondary-text-color);font-size:13px}
 .empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
 details{margin-top:20px}summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center}
 .day{margin:14px 0 4px;font-weight:700;text-transform:capitalize}.day span{font-weight:400;color:var(--secondary-text-color);font-size:14px;text-transform:none}
@@ -227,13 +232,29 @@ class FarmaciTerapiaCard extends HTMLElement {
       return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
         ${(() => { const low = t.righe.filter((r) => this.st(r).scorta?.basso).map((r) => r.nome); return low.length ? `<p class="lowbar">Scorte da controllare: <b>${low.map(esc).join(", ")}</b></p>` : ""; })()}
-        <div class="grid">${t.righe.map((r) => this.card(t, r)).join("") || '<div class="empty">Nessun farmaco nel piano.</div>'}</div></section>`;
+        ${this.gruppiHtml(t)}</section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
     // terapie concluse o sospese
     const old = this.visibili().filter((t) => !this.inCorso(t));
     $("oldBox").innerHTML = old.length ? `<details><summary>Terapie concluse o non ancora iniziate (${old.length})</summary>${old.map((t) => `<div class="old"><span><b>${esc(t.nome)}</b> <span class="sub">${esc(this.persona(t.persona))} · ${t.inizio ? "dal " + dateLab(t.inizio) : ""}${t.fine ? " al " + dateLab(t.fine) : ""}${t.attiva ? "" : " · sospesa"}</span></span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>`).join("")}</details>` : "";
     this.renderHist();
+  }
+
+  gruppiHtml(t) {
+    if (!t.righe.length) return '<div class="empty">Nessun farmaco nel piano.</div>';
+    const ordine = [], per = {};
+    for (const r of t.righe) { const k = tipo(r); if (!per[k]) { per[k] = []; ordine.push(k); } per[k].push(r); }
+    // prima le tipologie con dosi regolari, poi quelle solo al bisogno
+    const regolare = (k) => per[k].some((r) => r.modo !== "bisogno");
+    ordine.sort((a, b) => regolare(b) - regolare(a));
+    const solo = ordine.length === 1 && ordine[0] === "Altri farmaci";
+    return ordine.map((k) => {
+      const rr = per[k], g = rr[0].gruppo && rr.length > 1 && rr.every((r) => r.gruppo === rr[0].gruppo) ? rr[0].gruppo : "";
+      const nota = g ? "non insieme, uno alla volta" : "";
+      return `<div class="tg">${solo ? "" : `<h3 class="cath">${esc(k)} <span>${rr.length}${nota ? " · " + esc(nota) : ""}</span></h3>`}
+        <div class="grid">${rr.map((r) => this.card(t, r)).join("")}</div></div>`;
+    }).join("");
   }
 
   card(t, r) {
@@ -251,7 +272,7 @@ class FarmaciTerapiaCard extends HTMLElement {
     const btn = wait ? `<button type="button" class="go wait" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">Non ancora · ${isToday(ear) ? "dalle " : ""}${at(ear)}</button>` : `<button type="button" class="go" data-take="${esc(t.id)}|${esc(r.id)}">Presa ora</button>`;
     const scorta = this.scortaHtml(t, r, s.scorta);
     return `<article class="med${r.gruppo ? " al" : ""}${cls === "due" ? " due" : ""}">
-      <div class="r1"><div class="cat">${esc(r.nota || (r.gruppo ? "Gruppo " + r.gruppo : r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
+      <div class="r1"><div class="cat">${esc(r.nota || (r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
       <h3>${esc(r.nome)}</h3><div class="pos">${esc(posologia(r))}</div>${dots}
       <div class="st ${cls}">${st}</div>${scorta}${btn}</article>`;
   }
@@ -397,9 +418,11 @@ class FarmaciTerapiaCard extends HTMLElement {
   drawRows() {
     const items = [...this.items].sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
     const opt = (v, cur, lab) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(lab)}</option>`;
-    this.$("eRows").innerHTML = this.rows.map((r, i) => `<fieldset data-i="${i}"><legend>${esc(r.nome || "Farmaco " + (i + 1))}</legend>
+    const tipi = [...new Set([...TIPI, ...this.d.terapie.flatMap((t) => t.righe.map((r) => r.categoria)).filter(Boolean)])];
+    this.$("eRows").innerHTML = `<datalist id="tipiList">${tipi.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>` + this.rows.map((r, i) => `<fieldset data-i="${i}"><legend>${esc(r.nome || "Farmaco " + (i + 1))}</legend>
       <div class="g2">
        <div><label>Farmaco</label><input data-k="nome" value="${esc(r.nome || "")}" required placeholder="es. Paracetamolo 500 mg"></div>
+       <div><label>Tipologia</label><input data-k="categoria" list="tipiList" value="${esc(r.categoria || cap(r.gruppo) || "")}" placeholder="es. Lassativi"></div>
        <div><label>Dose per presa</label><input data-k="dose" value="${esc(r.dose || "")}" placeholder="es. 1 compressa"></div>
        <div><label>Quando</label><select data-k="modo">${opt("volte", r.modo, "N volte al giorno")}${opt("ogni", r.modo, "Ogni N ore")}${opt("orari", r.modo, "A orari fissi")}${opt("bisogno", r.modo, "Al bisogno")}</select></div>
        <div data-show="volte"><label>Volte al giorno</label><input data-k="volte" type="number" min="1" max="24" value="${esc(r.volte || 2)}"></div>

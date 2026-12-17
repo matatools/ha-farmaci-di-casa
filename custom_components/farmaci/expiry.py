@@ -275,9 +275,10 @@ async def async_ask(hass: HomeAssistant, items: list[dict], question: str, today
 
 PLAN_PROMPT = """Trasforma questo piano terapeutico (scritto da una persona, per esempio copiato da una prescrizione) in righe strutturate.
 Rispondi SOLO con un oggetto JSON, senza altro testo, nella forma:
-{"righe":[{"nome":"...","dose":"...","modo":"volte|ogni|orari|bisogno","volte":2,"ogni":8,"orari":["08:00","20:00"],"gruppo":"","max_giorno":null,"avviso":true,"nota":""}]}
+{"righe":[{"nome":"...","categoria":"...","dose":"...","modo":"volte|ogni|orari|bisogno","volte":2,"ogni":8,"orari":["08:00","20:00"],"gruppo":"","max_giorno":null,"avviso":true,"nota":""}]}
 Regole:
 - nome: nome del medicinale come scritto (es. "Paracetamolo 500 mg").
+- categoria: tipologia del medicinale, al plurale con l'iniziale maiuscola, scelta preferibilmente tra Antidolorifici, Antinfiammatori, Lassativi, Integratori, Flebotonici, Antibiotici, Gastroprotettori, Antipiretici, Pomate e creme, Colliri, Antistaminici, Vitamine; usa la stessa per farmaci dello stesso tipo.
 - dose: quantità per ogni presa come scritta (es. "20 gocce", "1 compressa", "2 buste").
 - modo "volte" se dice N volte al giorno (compila volte); "ogni" se dice ogni N ore (compila ogni, in ore); "orari" se indica orari precisi (compila orari HH:MM); "bisogno" se è al bisogno / se serve / se febbre o dolore (compila ogni con l'intervallo minimo, se indicato).
 - gruppo: stessa parola (es. "antidolorifici") per i farmaci che il testo dice di non prendere insieme o in alternativa tra loro; altrimenti "".

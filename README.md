@@ -33,6 +33,7 @@ Serve un'integrazione **AI Task** che accetti immagini. Ad esempio aggiungi *Ope
 Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-card`; con `persona: person.nome` mostra solo le terapie di quella persona).
 - **Nuova terapia**: nome, persona, telefono che riceve i promemoria (app Companion), date di inizio e fine.
 - Per ogni farmaco: dose, quando (N volte al giorno, ogni N ore, orari fissi, al bisogno con intervallo minimo), massimo al giorno, nota, collegamento al farmaco di casa per **scalare le scorte** a ogni presa.
+- **Tipologia** (Antidolorifici, Lassativi, Integratori…): nella scheda i farmaci di una terapia sono raggruppati per tipologia; l'AI la compila quando legge il piano.
 - **Non insieme a (gruppo)**: i farmaci con lo stesso gruppo (es. `antidolorifici`) non si sovrappongono; dopo averne preso uno, gli altri restano bloccati finché non scade il suo intervallo.
 - **Incolla il piano**: l'AI trasforma il testo di una prescrizione in righe da controllare prima di salvare.
 - **Presa ora** registra data e ora; una presa in anticipo chiede conferma; storico modificabile e copiabile.
