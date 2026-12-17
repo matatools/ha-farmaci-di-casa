@@ -457,7 +457,7 @@ class FarmaciTerapiaCard extends HTMLElement {
 
   renderHist() {
     const ids = new Set(this.visibili().map((t) => t.id));
-    const rn = {}; for (const t of this.d.terapie) for (const r of t.righe) rn[r.id] = r.nome;
+    const rn = {}, pn = {}; for (const t of this.d.terapie) { pn[t.id] = this.persona(t.persona); for (const r of t.righe) rn[r.id] = r.nome; }
     const ps = this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => b.ts - a.ts);
     if (!ps.length) { this.$("hist").innerHTML = '<p class="sub">Ancora nessuna presa.</p>'; return; }
     const cnt = {}; ps.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
@@ -465,7 +465,7 @@ class FarmaciTerapiaCard extends HTMLElement {
     for (const p of ps) {
       const k = dayKey(p.ts * 1000);
       if (k !== cur) { cur = k; html += `<div class="day">${esc(dayLabel(p.ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`; }
-      html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span></div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
+      html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span>${pn[p.ter] ? `<div class="sub chi">presa da <b>${esc(pn[p.ter])}</b></div>` : ""}</div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
     }
     this.$("hist").innerHTML = html;
   }

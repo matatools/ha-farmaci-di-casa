@@ -820,14 +820,19 @@ class FarmaciCard extends HTMLElement {
     $("dup").innerHTML = `<div class="dupw" role="alert"><b>Attenzione: questo farmaco è già in elenco</b>
       ${esc(d.nome)}${d.conf ? " · " + esc(d.conf) : ""} — ${d.qta || 1} ${(d.qta || 1) > 1 ? "confezioni" : "confezione"}, ${sc}.
       Potrebbe essere una scansione ripetuta per errore.
-      <div class="ops"><button type="button" class="pri" data-dup="add">Aggiungi alla quantità esistente</button><button type="button" data-dup="new">È un'altra confezione</button></div></div>`;
+      <div class="ops"><button type="button" class="pri" data-dup="add">Aggiungi alla quantità esistente</button><button type="button" data-dup="new">È un'altra confezione</button><button type="button" class="dang" data-dup="no">Annulla, non registrare</button></div></div>`;
+    $("dup").querySelector('[data-dup="no"]').onclick = () => { $("dlg").close(); this.toast("Registrazione annullata"); };
     $("dup").querySelector('[data-dup="new"]').onclick = () => { this.dupAck = true; $("dup").innerHTML = ""; };
     $("dup").querySelector('[data-dup="add"]').onclick = async () => {
       const add = Math.max(1, parseInt($("fQta").value) || 1), qta = (d.qta || 0) + add;
       // se la nuova scadenza è più vicina, si tiene quella (prima da usare)
       const scad = v.scad && (!d.scad || v.scad < d.scad) ? v.scad : d.scad;
+      const prima = { qta: d.qta || 1, scad: d.scad || "", ...(d.pezzi ? { rimasti: rimasti(d) } : {}) };
       $("dlg").close();
-      try { await this.ws({ type: "farmaci/update", item_id: d.id, item: d.pezzi ? { qta, scad, rimasti: rimasti(d) + add * d.pezzi } : { qta, scad } }); this.toast(`${d.nome}: ora ${qta} confezioni`); }
+      try {
+        await this.ws({ type: "farmaci/update", item_id: d.id, item: d.pezzi ? { qta, scad, rimasti: rimasti(d) + add * d.pezzi } : { qta, scad } });
+        this.toast(`${bel(d.nome)}: ora ${qta} confezioni`, () => this.ws({ type: "farmaci/update", item_id: d.id, item: prima }).then(() => this.toast("Aggiunta annullata")).catch(() => {}));
+      }
       catch (e) { this.toast("Aggiornamento non riuscito: " + (e.message || e.code)); }
     };
     return true;
