@@ -103,6 +103,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .lock{background:color-mix(in srgb,var(--amb) 14%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:2px 0 6px}
 .cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tc,var(--acc))}
 .lock+.lock{margin-top:8px}
+.hf{padding:10px 0;border-top:1px solid var(--divider-color)}.day+.hf{border-top:0}.hn{display:flex;align-items:baseline;gap:6px;font-size:16px}.hc{margin-left:auto;font-size:13px;color:var(--secondary-text-color)}
+.hts{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}.ht{min-height:36px;padding:0 14px;border-radius:18px;border:1px solid color-mix(in srgb,var(--tc,var(--acc)) 45%,transparent);background:color-mix(in srgb,var(--tc,var(--acc)) 10%,transparent);color:var(--primary-text-color);font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}.ht small{font-weight:500;color:var(--secondary-text-color)}
 .hp{margin:16px 0 2px;font-size:18px;font-weight:800;padding-bottom:6px;border-bottom:2px solid var(--primary-text-color)}.hp span{font-size:14px;font-weight:500;color:var(--secondary-text-color)}#hist .hp:first-child{margin-top:4px}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px;margin-top:6px}
 .mt{display:flex;flex-direction:column;gap:5px;padding:11px 12px 12px;border:1px solid var(--divider-color);border-top:6px solid var(--tc,var(--acc));border-radius:14px;background:var(--card-background-color);cursor:pointer}
@@ -468,11 +470,18 @@ class FarmaciTerapiaCard extends HTMLElement {
       const pp = ps.filter((p) => chi(p) === nome);
       const cnt = {}; pp.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
       html += `<h4 class="hp">${esc(nome)} <span>· ${pp.length} ${pp.length === 1 ? "presa" : "prese"}</span></h4>`;
-      let cur = "";
-      for (const p of pp) {
-        const k = dayKey(p.ts * 1000);
-        if (k !== cur) { cur = k; html += `<div class="day">${esc(dayLabel(p.ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`; }
-        html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span></div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
+      // per ogni giorno una riga per farmaco, con gli orari come chip (in ordine di ora); tocca una chip per modificarla
+      const giorni = [...new Set(pp.map((p) => dayKey(p.ts * 1000)))];
+      for (const k of giorni) {
+        const pg = pp.filter((p) => dayKey(p.ts * 1000) === k);
+        html += `<div class="day">${esc(dayLabel(pg[0].ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`;
+        const farm = [...new Set(pg.map((p) => p.riga))].sort((a, b) => String(rn[a] || "").localeCompare(String(rn[b] || ""), "it"));
+        for (const rid of farm) {
+          const pr = pg.filter((p) => p.riga === rid).sort((a, b) => a.ts - b.ts);
+          const dosi = [...new Set(pr.map((p) => p.dose).filter(Boolean))];
+          html += `<div class="hf"><div class="hn"><b>${esc(rn[rid] || "?")}</b>${dosi.length === 1 ? ` <span class="sub">${esc(dosi[0])}</span>` : ""}<span class="hc">${pr.length}×</span></div>
+            <div class="hts">${pr.map((p) => `<button type="button" class="ht" data-ep="${esc(p.id)}" aria-label="Modifica presa delle ${hm(p.ts * 1000)}">${hm(p.ts * 1000)}${dosi.length > 1 ? ` <small>${esc(p.dose)}</small>` : ""}</button>`).join("")}</div></div>`;
+        }
       }
     }
     this.$("hist").innerHTML = html;
