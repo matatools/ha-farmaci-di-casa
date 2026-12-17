@@ -3,6 +3,11 @@ const STATIC = "/farmaci_static";
 const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"];
 const C32 = "0123456789BCDFGHJKLMNPQRSTUVWXYZ";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// I nomi AIFA sono tutti in maiuscolo: per leggerli meglio "TACHIPIRINA" diventa "Tachipirina"
+// (le sigle di 2-3 lettere come EG o PEG restano in maiuscolo). Solo in visualizzazione.
+const maiusc = (x) => { const l = (x || "").replace(/[^A-Za-zÀ-ÿ]/g, ""); return l.length > 2 && l === l.toUpperCase(); };
+const bel = (x) => (maiusc(x) ? x.toLowerCase().replace(/[a-zà-ÿ]+/g, (w) => (w.length > 3 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase())) : x || "");
+const frase = (x) => { if (!maiusc(x)) return x || ""; const t = x.toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 
 // Iscrizione websocket robusta: riprova finché l'integrazione non è pronta (es. durante un riavvio) e si rinnova alla riconnessione.
@@ -177,7 +182,8 @@ label{display:block;font-size:14px;color:var(--secondary-text-color);margin:12px
 .card>.ops{margin-top:auto;padding-top:6px;align-items:center}.card>.ops button{min-height:38px;height:38px}
 .card.x{border-color:var(--red);background:var(--redBg)}.card.s{border-color:color-mix(in srgb,var(--amb) 45%,transparent);background:var(--ambBg)}
 .r1{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-.nm{font-weight:700;font-size:20px;line-height:1.2;letter-spacing:.01em}.sub{font-size:14px;color:var(--secondary-text-color)}
+.nm{font-weight:800;font-size:23px;line-height:1.15;letter-spacing:-.01em;color:var(--primary-text-color);margin-bottom:2px}
+.sub.cf,.sub.pa{font-size:13px;line-height:1.35}.sub.pa{font-style:italic}.sub{font-size:14px;color:var(--secondary-text-color)}
 .pill{flex:none;font-size:13px;font-weight:500;border-radius:20px;padding:2px 9px;margin-top:3px;border:1px solid currentColor;color:var(--acc);white-space:nowrap}
 .x .pill{color:var(--red)}.s .pill{color:var(--amb)}
 .ops{display:flex;gap:8px;margin-top:4px}.ops button{min-height:38px;font-size:14px}
@@ -233,7 +239,7 @@ dialog.scan[open]{display:flex;flex-direction:column}
 .tb td{padding:8px 8px;border-bottom:1px solid var(--divider-color);vertical-align:top}
 .tb tr.x td{background:var(--redBg)}.tb tr.s td{background:var(--ambBg)}.tb tr.f td{opacity:.65}
 .tb tr.x td:first-child{box-shadow:inset 4px 0 0 var(--red)}.tb tr.s td:first-child{box-shadow:inset 4px 0 0 var(--amb)}
-.tb .nm{font-size:17px}.tb .sub{font-size:13px}.tb .pill{display:inline-block;margin:0}
+.tb .nm{font-size:19px}.tb .sub{font-size:13px}.tb .pill{display:inline-block;margin:0}
 .tb .c-sc{white-space:nowrap}.tb .c-qt{min-width:110px}
 .tb .c-op .ops{flex-direction:column;align-items:stretch;gap:6px}.tb .c-op .ops{margin:0;flex-wrap:nowrap;justify-content:flex-end}.tb .c-op .ops button{min-height:34px;padding:0 10px;font-size:13px}.tb .c-op{width:1%;padding-right:2px}
 .tb a{color:var(--acc);font-size:13px;font-weight:500;text-underline-offset:3px}
@@ -833,8 +839,8 @@ class FarmaciCard extends HTMLElement {
     $("list").classList.toggle("tbl", this.view !== "schede");
     if (this.view !== "schede") { $("list").innerHTML = this.tableHtml(vis); this.signLeaflets(); return; }
     $("list").innerHTML = vis.map(([it, s]) => `<article class="card ${s[0]}">
-      <div class="r1"><div class="nm">${esc(it.nome)}</div><span class="pill">${esc(s[1])}</span></div>
-      ${it.conf ? `<div class="sub">${esc(it.conf)}</div>` : ""}${it.pa ? `<div class="sub">${esc(it.pa)}</div>` : ""}
+      <div class="r1"><div class="nm">${esc(bel(it.nome))}</div><span class="pill">${esc(s[1])}</span></div>
+      ${it.conf ? `<div class="sub cf">${esc(frase(it.conf))}</div>` : ""}${it.pa ? `<div class="sub pa">Principio attivo: ${esc(frase(it.pa).toLowerCase())}</div>` : ""}
       ${it.uso ? `<div class="uz">${esc(it.uso)}</div>` : ""}
       ${this.qtyHtml(it)}
       ${it.note ? `<div class="sub">${esc(it.note)}</div>` : ""}
@@ -852,7 +858,7 @@ class FarmaciCard extends HTMLElement {
     const rows = vis.map(([it, s]) => {
       const take = (it.pezzi || parsePack(it.conf)) && !finished(it);
       return `<tr class="${s[0]}">
-        <td class="c-nm"><div class="nm">${esc(it.nome)}</div>${it.conf ? `<div class="sub">${esc(it.conf)}</div>` : ""}${it.pa ? `<div class="sub pa">${esc(it.pa)}</div>` : ""}</td>
+        <td class="c-nm"><div class="nm">${esc(bel(it.nome))}</div>${it.conf ? `<div class="sub cf">${esc(frase(it.conf))}</div>` : ""}${it.pa ? `<div class="sub pa">Principio attivo: ${esc(frase(it.pa).toLowerCase())}</div>` : ""}</td>
         <td class="c-sc" data-l="Scadenza"><span class="pill">${esc(s[1])}</span></td>
         <td class="c-qt" data-l="Quantità">${this.qtyHtml(it) || `<span class="sub">${esc(it.qta || 1)} ${(it.qta || 1) > 1 ? "confezioni" : "confezione"}</span>`}</td>
         <td class="c-us" data-l="A cosa serve">${it.uso ? `<div class="uz">${esc(it.uso)}</div>` : ""}${it.note ? `<div class="sub">${esc(it.note)}</div>` : ""}${leaflet(it, true)}</td>
