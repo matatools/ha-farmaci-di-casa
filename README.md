@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
+    <img src="docs/logo.png" alt="Farmaci di casa" width="640">
+  </picture>
+</p>
+
 # Farmaci di casa per Home Assistant
 
 Elenco dei farmaci che hai in casa, con scadenze, dentro Home Assistant.
