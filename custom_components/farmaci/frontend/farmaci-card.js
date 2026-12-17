@@ -106,6 +106,29 @@ function parsePack(conf) {
   return null;
 }
 
+// dosaggio e forma dalla descrizione AIFA: "600 MG COMPRESSE RIVESTITE- 30 COMPRESSE" -> "600 mg compresse"
+const FORME = [["compress", "compresse"], ["capsul", "capsule"], ["gocce", "gocce"], ["bustin", "bustine"], ["stick", "stick"], ["sciropp", "sciroppo"], ["suppost", "supposte"], ["crema", "crema"], ["pomata", "pomata"], ["gel", "gel"], ["spray", "spray"], ["collirio", "collirio"], ["granulato", "granulato"], ["polvere", "polvere"], ["soluzione", "soluzione"]];
+function dosForma(conf) {
+  const t = String(conf || "").toLowerCase();
+  let d = t.match(/(\d+(?:[.,]\d+)*)\s*mg\s*\/\s*(\d+(?:[.,]\d+)*)\s*mg/);
+  d = d ? `${d[1]}/${d[2]} mg` : (t.match(/\d+(?:[.,]\d+)*\s*(?:mg|mcg|µg|g|ml|u\.?i\.?)(?:\s*\/\s*ml)?(?![a-z])/) || [""])[0].replace(/\s+/g, " ");
+  const f = (FORME.find(([k]) => t.includes(k)) || [, ""])[1];
+  return [d, f].filter(Boolean).join(" ");
+}
+const ABBR = { compresse: "cpr", capsule: "cps" };
+// quantità corta per la tessera: "30 cpr", "17 bustine", "1 confezione"
+function qtaCorta(it) {
+  const p = it.pezzi ? { pezzi: it.pezzi, unita: it.unita } : parsePack(it.conf);
+  if (p && p.pezzi) {
+    const r = it.pezzi ? rimasti(it) : (it.qta || 1) * p.pezzi, u = (p.unita || "pezzi").toLowerCase();
+    return `${num(r)} ${ABBR[u] || u}`;
+  }
+  const q = it.qta || 1;
+  return `${q} ${q > 1 ? "confezioni" : "confezione"}`;
+}
+// quasi finito: restano un terzo della confezione o meno (o al massimo 3 pezzi)
+const quasiFinito = (it) => !!it.pezzi && !finished(it) && rimasti(it) <= Math.max(3, it.pezzi / 3);
+
 const LEAFLET = (ditta, aic) => `https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/organizzazione/${ditta}/farmaci/${aic.slice(0, 6)}/stampati?ts=FI`;
 function leaflet(it, short) {
   const aic = String(it.aic || ""), d = String(it.ditta || "");
@@ -233,6 +256,24 @@ dialog.scan[open]{display:flex;flex-direction:column}
 .seg .vw[aria-pressed=true]{background:var(--acc);color:#fff}
 .wrap{container-type:inline-size}
 .list.tbl{display:block}
+.list.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,165px),1fr));gap:10px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;min-height:138px;padding:11px 12px 10px;border:1px solid var(--divider-color);border-top:6px solid var(--acc);border-radius:14px;background:var(--card-background-color);color:var(--primary-text-color);text-align:left}
+.tile:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.tile.amb{border-top-color:var(--amb)}.tile.red{border-top-color:var(--red);background:var(--redBg)}.tile.fin{border-top-color:var(--divider-color);opacity:.6}
+.t-n{font-size:19px;font-weight:800;line-height:1.15;letter-spacing:-.01em;overflow-wrap:anywhere}
+.t-d{font-size:14px;font-weight:600;color:var(--secondary-text-color)}
+.t-u{font-size:13px;line-height:1.3;color:var(--secondary-text-color);flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.t-f{display:flex;justify-content:space-between;gap:6px;align-items:baseline;font-size:13px;border-top:1px dashed var(--divider-color);padding-top:6px;flex-wrap:wrap}
+.t-f b{font-weight:700}.t-f .w{color:var(--amb)}.t-f .r{color:var(--red);font-weight:700}
+.chip b{font-weight:800;margin-left:2px}
+#det .pill.x{color:var(--red)}#det .pill.s{color:var(--amb)}#det .pill.f{color:var(--secondary-text-color)}
+#det .uz{font-size:16px;margin:8px 0}#det a{color:var(--acc);font-weight:600;text-underline-offset:3px}
+#det .dw{padding:18px 20px 20px}#det .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#det h2{margin:0;font-size:26px;font-weight:800;line-height:1.15}
+#det .x{min-width:44px;min-height:44px;padding:0;font-size:18px;border-radius:50%}
+#det dl{margin:12px 0;font-size:14px}#det dt{color:var(--secondary-text-color);margin-top:8px}#det dd{margin:2px 0 0}
+#det .ops{margin-top:16px}
+@container (max-width:540px){.seg{display:none}}
 .tw{overflow-x:auto}
 .tb{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
 .tb th{text-align:left;font-weight:600;color:var(--secondary-text-color);border-bottom:2px solid var(--divider-color);padding:6px 8px;white-space:nowrap}
@@ -283,9 +324,10 @@ const HTML = `
    <button type="button" class="chip" data-f="all" aria-pressed="true">Tutti</button>
    <button type="button" class="chip" data-f="x" aria-pressed="false">Scaduti</button>
    <button type="button" class="chip" data-f="s" aria-pressed="false">In scadenza</button>
+   <button type="button" class="chip" data-f="low" aria-pressed="false">Quasi finiti</button>
   </div>
   <div class="seg" role="group" aria-label="Vista">
-   <button type="button" class="vw" data-v="tabella" aria-pressed="true">Tabella</button><button type="button" class="vw" data-v="schede" aria-pressed="false">Schede</button>
+   <button type="button" class="vw" data-v="tessere" aria-pressed="true">Tessere</button><button type="button" class="vw" data-v="tabella" aria-pressed="false">Tabella</button>
   </div>
  </div>
  <div class="list" id="list"></div>
@@ -332,6 +374,7 @@ const HTML = `
  <div class="fb"><button type="button" id="cancel">Annulla</button><button type="submit" class="pri">Salva</button></div>
 </form></dialog>
 
+<dialog id="det" aria-labelledby="detN"><div class="dw" id="detBody"></div></dialog>
 <dialog id="cdlg"><form method="dialog"><h2>Eliminare?</h2><p id="cTxt"></p>
  <div class="fb"><button value="no">Annulla</button><button value="yes" class="pri" style="background:var(--error-color);border-color:var(--error-color)">Elimina</button></div></form></dialog>
 
@@ -401,15 +444,26 @@ class FarmaciCard extends HTMLElement {
     $("dlg").addEventListener("close", () => { this.editId = null; this.expRun++; });
     $("frm").onsubmit = (e) => { e.preventDefault(); this.save(); };
     $("q").oninput = () => this.render();
+    $("det").onclick = (e) => {
+      if (e.target === $("det") || e.target.closest("[data-x]")) return $("det").close();
+      const ed = e.target.closest("[data-e]"), dl = e.target.closest("[data-d]"), tk = e.target.closest("[data-t]");
+      if (ed || dl) $("det").close();
+      if (tk) this.take(tk.dataset.t);
+      if (ed) this.openForm(ed.dataset.e);
+      if (dl) this.confirmDelete(dl.dataset.d);
+    };
+    $("det").addEventListener("close", () => { this.detId = null; });
     this.shadowRoot.querySelectorAll(".chip").forEach((b) => (b.onclick = () => {
       this.filter = b.dataset.f;
       this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c === b));
       this.render();
     }));
     // vista: tabella (predefinita) o schede; si ricorda la scelta su questo dispositivo
-    this.view = (this._config || {}).vista || localStorage.getItem("farmaci-vista") || "tabella";
+    // vista: tessere (predefinita) o tabella; "schede" delle versioni precedenti diventa tessere
+    this.view = (this._config || {}).vista || localStorage.getItem("farmaci-vista2") || "tessere";
+    if (this.view === "schede") this.view = "tessere";
     const setView = (v) => {
-      this.view = v; localStorage.setItem("farmaci-vista", v);
+      this.view = v; localStorage.setItem("farmaci-vista2", v);
       this.shadowRoot.querySelectorAll(".vw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
       this.render();
     };
@@ -418,6 +472,8 @@ class FarmaciCard extends HTMLElement {
     $("list").onclick = (e) => {
       const so = e.target.closest("[data-sort]");
       if (so) { const k = so.dataset.sort; this.sortDir = this.sortBy === k ? -this.sortDir : 1; this.sortBy = k; this.render(); return; }
+      const tl = e.target.closest("[data-open]");
+      if (tl) return this.openDet(tl.dataset.open);
       const ed = e.target.closest("[data-e]"), dl = e.target.closest("[data-d]"), tk = e.target.closest("[data-t]");
       if (tk) this.take(tk.dataset.t);
       if (ed) this.openForm(ed.dataset.e);
@@ -834,11 +890,20 @@ class FarmaciCard extends HTMLElement {
     $("nTot").textContent = this.items.length;
     $("nExp").textContent = st.filter((x) => x[1][0] === "x").length;
     $("nSoon").textContent = st.filter((x) => x[1][0] === "s").length;
-    const vis = st.filter(([it, s]) => (this.filter === "all" || s[0] === this.filter) && (!q || [it.nome, it.pa, it.uso, it.conf].join(" ").toLowerCase().includes(q)));
+    const low = (it) => quasiFinito(it) || finished(it);
+    const conta = { all: st.length, x: st.filter((x) => x[1][0] === "x").length, s: st.filter((x) => x[1][0] === "s").length, low: this.items.filter(low).length };
+    this.shadowRoot.querySelectorAll(".chip").forEach((c) => { const n = conta[c.dataset.f]; c.innerHTML = `${{ all: "Tutti", x: "Scaduti", s: "In scadenza", low: "Quasi finiti" }[c.dataset.f]} <b>${n}</b>`; });
+    const vis = st.filter(([it, s]) => (this.filter === "all" || (this.filter === "low" ? low(it) : s[0] === this.filter)) && (!q || [it.nome, it.pa, it.uso, it.conf].join(" ").toLowerCase().includes(q)));
     if (!this.items.length) { $("list").innerHTML = '<div class="empty">Nessun farmaco ancora. Premi Scansiona e inquadra il codice a barre di una confezione.</div>'; return; }
     if (!vis.length) { $("list").innerHTML = '<div class="empty">Nessun farmaco corrisponde.</div>'; return; }
-    $("list").classList.toggle("tbl", this.view !== "schede");
-    if (this.view !== "schede") { $("list").innerHTML = this.tableHtml(vis); this.signLeaflets(); return; }
+    // sul telefono sempre tessere; la tabella solo se c'è spazio
+    const tab = this.view === "tabella" && $("list").clientWidth >= 540;
+    $("list").classList.toggle("tbl", tab);
+    $("list").classList.toggle("tiles", !tab);
+    if (tab) { $("list").innerHTML = this.tableHtml(vis); this.signLeaflets(); return; }
+    $("list").innerHTML = this.tessereHtml(vis);
+    if (this.detId) this.openDet(this.detId, true);
+    return;
     $("list").innerHTML = vis.map(([it, s]) => `<article class="card ${s[0]}">
       <div class="r1"><div class="nm">${esc(bel(it.nome))}</div><span class="pill">${esc(s[1])}</span></div>
       ${it.conf ? `<div class="sub cf">${esc(frase(it.conf))}</div>` : ""}${it.pa ? `<div class="sub pa">Principio attivo: ${esc(frase(it.pa).toLowerCase())}</div>` : ""}
@@ -849,6 +914,37 @@ class FarmaciCard extends HTMLElement {
       <div class="ops">${(it.pezzi || parsePack(it.conf)) && !finished(it) ? `<button type="button" class="take" data-t="${esc(it.id)}">Preso</button>` : ""}<button type="button" data-e="${esc(it.id)}">Modifica</button><button type="button" class="dang" data-d="${esc(it.id)}">Elimina</button></div>
     </article>`).join("");
     this.signLeaflets();
+  }
+
+  tessereHtml(vis) {
+    const byName = (a, b) => String(a[0].nome).localeCompare(String(b[0].nome), "it", { sensitivity: "base" });
+    return vis.slice().sort((a, b) => finished(a[0]) - finished(b[0]) || byName(a, b)).map(([it, s]) => {
+      const lw = quasiFinito(it), cls = s[0] === "x" ? "red" : s[0] === "f" ? "fin" : s[0] === "s" || lw ? "amb" : "";
+      const df = dosForma(it.conf), uso = it.uso || (it.pa ? frase(it.pa).toLowerCase() : "");
+      const sc = s[1];
+      return `<button type="button" class="tile ${cls}" data-open="${esc(it.id)}" aria-label="${esc(bel(it.nome))}, ${esc(s[1])}">
+        <span class="t-n">${esc(bel(it.nome))}</span>${df ? `<span class="t-d">${esc(df)}</span>` : ""}
+        <span class="t-u">${esc(uso)}</span>
+        <span class="t-f"><b class="${lw ? "w" : ""}">${esc(qtaCorta(it))}${lw ? " · quasi finito" : ""}</b><span class="${s[0] === "x" ? "r" : s[0] === "s" ? "w" : ""}">${esc(sc)}</span></span></button>`;
+    }).join("");
+  }
+
+  // dettaglio di un farmaco: tutto quello che non sta nella tessera, con le azioni
+  openDet(id, refresh) {
+    const it = this.items.find((x) => x.id === id), $ = (i) => this.$(i);
+    if (!it) { if ($("det").open) $("det").close(); return; }
+    if (refresh && !$("det").open) return;
+    this.detId = id;
+    const s = status(it), take = (it.pezzi || parsePack(it.conf)) && !finished(it), df = dosForma(it.conf);
+    $("detBody").innerHTML = `<div class="dh"><div><h2 id="detN">${esc(bel(it.nome))}</h2>${df ? `<div class="t-d">${esc(df)}</div>` : ""}</div><button type="button" class="x" data-x aria-label="Chiudi">✕</button></div>
+      <p><span class="pill ${s[0]}">${esc(s[1])}</span></p>
+      ${it.uso ? `<p class="uz">${esc(it.uso)}</p>` : ""}
+      ${this.qtyHtml(it) || `<div class="sub">${esc(qtaCorta(it))}</div>`}
+      <dl>${it.conf ? `<dt>Confezione</dt><dd>${esc(frase(it.conf))}</dd>` : ""}${it.pa ? `<dt>Principio attivo</dt><dd>${esc(frase(it.pa).toLowerCase())}</dd>` : ""}${it.note ? `<dt>Note</dt><dd>${esc(it.note)}</dd>` : ""}</dl>
+      ${leaflet(it, true)}
+      <div class="ops">${take ? `<button type="button" class="take" data-t="${esc(it.id)}">Preso</button>` : ""}<button type="button" data-e="${esc(it.id)}">Modifica</button><button type="button" class="dang" data-d="${esc(it.id)}">Elimina</button></div>`;
+    if (!$("det").open) $("det").showModal();
+    this.signLeaflets($("detBody"));
   }
 
   tableHtml(vis) {
@@ -899,9 +995,9 @@ class FarmaciCard extends HTMLElement {
   }
 
   // il foglietto passa da Home Assistant (che lo manda "da aprire"), con un indirizzo firmato valido 1 giorno
-  async signLeaflets() {
+  async signLeaflets(root) {
     this._signed = this._signed || new Map();
-    for (const a of this.$("list").querySelectorAll("a[data-leaf]")) {
+    for (const a of (root || this.$("list")).querySelectorAll("a[data-leaf]")) {
       const path = a.dataset.leaf;
       let c = this._signed.get(path);
       if (!c || c.until < Date.now()) {

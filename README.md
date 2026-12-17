@@ -55,6 +55,10 @@ Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-car
 
 Le dosi sono quelle che inserisci tu: per dubbi su dosi e combinazioni chiedi al medico o al farmacista.
 
+## Vista a tessere
+
+I farmaci sono tessere in ordine alfabetico, due per riga sul telefono: nome grande, dosaggio e forma ("600 mg compresse"), a cosa serve, quantità e scadenza. Il bordo in alto è arancione se il farmaco è in scadenza o quasi finito, rosso se è scaduto. Toccando una tessera si apre il dettaglio con confezione, principio attivo, foglietto e i tasti Preso, Modifica, Elimina. Il filtro **Quasi finiti** mostra i farmaci con un terzo della confezione o meno.
+
 ## Vista a tabella
 L'elenco è mostrato come **tabella** (Farmaco, Scadenza, Quantità, A cosa serve, azioni): tocca l'intestazione di una colonna per ordinare, di nuovo per invertire. Con il selettore **Tabella / Schede** torni alla vista a schede (la scelta resta memorizzata sul dispositivo). Sui telefoni la tabella si dispone a righe impilate. Per fissare la vista: `vista: schede` nella configurazione della scheda.
 
