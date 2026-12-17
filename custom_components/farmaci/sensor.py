@@ -148,11 +148,18 @@ class DoseSensor(SensorEntity):
                     sc = (stato.get(r["id"]) or {}).get("scorta") or {}
                     if sc.get("basso"):
                         basse.append(f"{r['nome']} ({persona})")
-                    nxt = (stato.get(r["id"]) or {}).get("next")
-                    if not r["avviso"] or not nxt:
+                    # stessa regola della plancia: tutti i farmaci a orario (non quelli al bisogno);
+                    # una dose che cade di notte ma si può prendere prima di dormire conta da quell'ora
+                    s = stato.get(r["id"]) or {}
+                    nxt = s.get("next")
+                    if r["modo"] == "bisogno" or not nxt:
                         continue
+                    pd = bool(s.get("prima_di_dormire") and s.get("promemoria"))
+                    if pd:
+                        nxt = min(nxt, s["promemoria"])
                     row = {"farmaco": r["nome"], "dose": r["dose"], "terapia": t["nome"], "persona": persona,
-                           "ora": dt_util.as_local(datetime.fromtimestamp(nxt, dt_util.UTC)).strftime("%H:%M"), "ts": nxt}
+                           "ora": dt_util.as_local(datetime.fromtimestamp(nxt, dt_util.UTC)).strftime("%H:%M"),
+                           "prima_di_dormire": pd, "notte": bool(s.get("notte")) and not pd, "ts": nxt}
                     (adesso if nxt <= now.timestamp() else prossime).append(row)
         prossime.sort(key=lambda x: x["ts"])
         adesso.sort(key=lambda x: x["ts"])
@@ -164,6 +171,7 @@ class DoseSensor(SensorEntity):
             "terapia": first["terapia"] if first else None,
             "persona": first["persona"] if first else None,
             "ora": first["ora"] if first else None,
+            "prima_di_dormire": first["prima_di_dormire"] if first else None,
             "da_prendere": [f"{x['farmaco']} ({x['persona']})" for x in adesso],
             "in_ritardo": len(adesso),
             "terapie_in_corso": n_ter,
