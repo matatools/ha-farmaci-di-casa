@@ -103,6 +103,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .lock{background:color-mix(in srgb,var(--amb) 14%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:2px 0 6px}
 .cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tc,var(--acc))}
 .lock+.lock{margin-top:8px}
+.hp{margin:16px 0 2px;font-size:18px;font-weight:800;padding-bottom:6px;border-bottom:2px solid var(--primary-text-color)}.hp span{font-size:14px;font-weight:500;color:var(--secondary-text-color)}#hist .hp:first-child{margin-top:4px}
 .mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px;margin-top:6px}
 .mt{display:flex;flex-direction:column;gap:5px;padding:11px 12px 12px;border:1px solid var(--divider-color);border-top:6px solid var(--tc,var(--acc));border-radius:14px;background:var(--card-background-color);cursor:pointer}
 .mt.due{border-color:var(--red);border-top-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card-background-color,#fff))}
@@ -460,12 +461,19 @@ class FarmaciTerapiaCard extends HTMLElement {
     const rn = {}, pn = {}; for (const t of this.d.terapie) { pn[t.id] = this.persona(t.persona); for (const r of t.righe) rn[r.id] = r.nome; }
     const ps = this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => b.ts - a.ts);
     if (!ps.length) { this.$("hist").innerHTML = '<p class="sub">Ancora nessuna presa.</p>'; return; }
-    const cnt = {}; ps.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
-    let html = "", cur = "";
-    for (const p of ps) {
-      const k = dayKey(p.ts * 1000);
-      if (k !== cur) { cur = k; html += `<div class="day">${esc(dayLabel(p.ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`; }
-      html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span>${pn[p.ter] ? `<div class="sub chi">presa da <b>${esc(pn[p.ter])}</b></div>` : ""}</div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
+    // raggruppato per persona, poi per giorno
+    const chi = (p) => pn[p.ter] || "Senza persona", persone = [...new Set(ps.map(chi))].sort((a, b) => a.localeCompare(b, "it"));
+    let html = "";
+    for (const nome of persone) {
+      const pp = ps.filter((p) => chi(p) === nome);
+      const cnt = {}; pp.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
+      html += `<h4 class="hp">${esc(nome)} <span>· ${pp.length} ${pp.length === 1 ? "presa" : "prese"}</span></h4>`;
+      let cur = "";
+      for (const p of pp) {
+        const k = dayKey(p.ts * 1000);
+        if (k !== cur) { cur = k; html += `<div class="day">${esc(dayLabel(p.ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`; }
+        html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span></div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
+      }
     }
     this.$("hist").innerHTML = html;
   }
