@@ -41,6 +41,8 @@ function farmaciSubscribe(card, type, onMsg, onWait) {
   conn.addEventListener("ready", () => { const u = unsub; unsub = null; if (u) Promise.resolve().then(u).catch(() => {}); go(); });
   go();
 }
+// un colore per terapia, diverso dal verde dei farmaci in casa e dai colori di stato
+const PAL = ["#2f5fb3", "#7a3fb0", "#0d6d8c", "#a8396f", "#7c5a12"];
 const TIPI = ["Antidolorifici", "Antinfiammatori", "Antipiretici", "Lassativi", "Integratori", "Flebotonici", "Vitamine", "Antibiotici", "Gastroprotettori", "Antistaminici", "Pomate e creme", "Colliri"];
 const cap = (x) => (x ? x.charAt(0).toUpperCase() + x.slice(1) : "");
 const tipo = (r) => r.categoria || cap(r.gruppo) || "Altri farmaci";
@@ -48,32 +50,36 @@ const CSS = `
 :host{display:block;color:var(--primary-text-color);--acc:#00875a;--red:var(--error-color,#d1242f);--amb:var(--warning-color,#c77700);--pk:color-mix(in srgb,#e0607e 12%,var(--card-background-color,#fff))}
 *{box-sizing:border-box;min-width:0}
 ha-card{overflow:hidden}
-.head{background:var(--acc);color:#fff;padding:18px 16px;display:grid;gap:12px}
+.head{padding:16px 16px 0;display:grid;gap:12px}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .top h1{margin:0;font-size:26px;font-weight:600;line-height:1.1;font-family:"Source Serif 4",Georgia,serif;flex:1}
 button,.btn{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500}
-.head button{background:#fff;color:#121212;border-color:transparent;font-weight:600}
+.head button{font-weight:600}
 .pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .dang{color:var(--red)}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .wrap{padding:16px}
-.ter{margin-bottom:22px}.ter:last-child{margin-bottom:0}
-.th{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t b" "s s";gap:2px 12px;align-items:center;margin-bottom:10px}
+.ter{margin-bottom:18px;border:2px solid var(--tc);border-radius:16px;overflow:hidden}.ter:last-child{margin-bottom:0}
+.tb{padding:12px}
+.th{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t b" "s s";gap:2px 12px;align-items:center;background:var(--tc);color:#fff;padding:12px 14px}.th .sub{color:#fff;opacity:.9}
 .th h2{grid-area:t;margin:0;font-size:22px;font-weight:700}.th .sub{grid-area:s}.th button{grid-area:b}
-.th button{min-height:36px;font-size:14px;padding:0 12px}
+.th button{min-height:36px;font-size:14px;padding:0 12px;background:#fff;color:#121212;border-color:transparent;font-weight:600}
 .sub{font-size:14px;color:var(--secondary-text-color)}
-#next{background:rgba(0,0,0,.18);border-radius:12px;padding:12px 14px}#next:empty{display:none}
+#next{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);border-left:6px solid var(--tc,var(--secondary-text-color))}#next:empty{display:none}
+#next.due{background:var(--red);color:#fff;border-left-color:var(--red)}
 #next .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;opacity:.85}
 #next .what{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 #next .big{display:block;font-size:24px;line-height:1.15}#next .what span{display:block;font-size:15px;opacity:.92}
 #next .who{display:inline;font-size:14px;opacity:.85;margin-left:6px}
 #next .when{text-align:right;flex:none}#next .when b{font-size:24px;display:block}
-#next .now-go{background:#fff;color:var(--acc);border:0;font-weight:800;font-size:17px;min-height:50px;padding:0 20px;flex:none}
-#next .then{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.3);font-size:15px}
+#next .now-go{background:#fff;color:var(--red);border:0;font-weight:800;font-size:17px;min-height:50px;padding:0 20px;flex:none}
+#next .then{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);font-size:15px}
+.tdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--tc);margin-right:6px;vertical-align:middle;box-shadow:0 0 0 2px #fff}
+#next .tn{display:block;font-size:13px;opacity:.85}
 .box{border:1px solid var(--divider-color);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .bh{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color);font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .bh span{text-transform:none;letter-spacing:0;font-weight:400}
-.grp .bh{color:var(--acc)}
+.grp .bh{color:var(--tc)}
 .ag{list-style:none;margin:0;padding:0}
 .ag li{display:grid;grid-template-columns:52px 22px minmax(0,1fr);gap:6px;align-items:center;padding:6px 0;font-size:16px}
 .ag time{font-weight:700;font-variant-numeric:tabular-nums}
@@ -225,6 +231,7 @@ class FarmaciTerapiaCard extends HTMLElement {
   inCorso(t) { const o = today(); return t.attiva && (!t.inizio || t.inizio <= o) && (!t.fine || o <= t.fine); }
   righe() { const out = []; for (const t of this.visibili()) for (const r of t.righe) out.push({ t, r }); return out; }
   st(r) { return this.d.stato[r.id] || {}; }
+  tcol(t) { return PAL[Math.max(0, this.d.terapie.findIndex((x) => x.id === t.id)) % PAL.length]; }
 
   /* ---------- disegno ---------- */
   render() {
@@ -233,15 +240,18 @@ class FarmaciTerapiaCard extends HTMLElement {
     const now = Date.now(), att = this.visibili().filter((t) => this.inCorso(t));
     this.multi = new Set(this.visibili().map((t) => t.persona)).size > 1 && !(this._config || {}).persona;
     $("next").innerHTML = att.length ? this.adessoHtml(att, now) : "";
+    const nx = $("next"), first = this._first;
+    nx.classList.toggle("due", !!this._late);
+    if (first) nx.style.setProperty("--tc", this.tcol(first)); else nx.style.removeProperty("--tc");
     $("list").innerHTML = att.length ? att.map((t) => {
       const g = t.inizio ? Math.floor((new Date(today() + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const tot = t.inizio && t.fine ? Math.floor((new Date(t.fine + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const sub = [this.multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
-      return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>
+      return `<section class="ter" style="--tc:${this.tcol(t)}"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica</button></div><div class="tb">
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
         ${this.oggiHtml(t, now)}
         ${this.gruppiHtml(t, now)}
-        ${this.scortePanel(t)}</section>`;
+        ${this.scortePanel(t)}</div></section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
     // terapie concluse o sospese
@@ -261,16 +271,20 @@ class FarmaciTerapiaCard extends HTMLElement {
   adessoHtml(att, now) {
     const due = this.prossime(att), who = (x) => (this.multi ? ` <span class="who">${esc(this.persona(x.t.persona))}</span>` : "");
     const late = due.filter((x) => x.d <= now), rest = due.filter((x) => x.d > now);
-    const poi = (xs) => xs.slice(0, 2).map((x) => `<b>${esc(x.r.nome)}</b>${who(x)} ${x.notte ? "stanotte alle " : isToday(x.d) ? "alle " : ""}<b>${x.notte ? hm(x.d) : at(x.d)}</b>${x.pd ? " (prima di dormire)" : ""}`).join(" · ");
+    this._late = late.length > 0; this._first = (late[0] || rest[0] || {}).t || null;
+    // con più terapie: pallino del colore della terapia e suo nome sotto il farmaco
+    const tn = (x) => (att.length > 1 ? `<span class="tn"><i class="tdot" style="--tc:${this.tcol(x.t)}"></i>${esc(x.t.nome)}</span>` : "");
+    const poi = (xs) => xs.slice(0, 2).map((x) => `${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}<b>${esc(x.r.nome)}</b>${who(x)} ${x.notte ? "stanotte alle " : isToday(x.d) ? "alle " : ""}<b>${x.notte ? hm(x.d) : at(x.d)}</b>${x.pd ? " (prima di dormire)" : ""}`).join(" · ");
     if (late.length) {
-      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
+      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}${tn(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
         ${rest.length ? `<div class="then">Poi: ${poi(rest)}</div>` : ""}`;
     }
     if (rest.length) {
       const x = rest[0];
-      return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
+      return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}${tn(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
         ${rest.length > 1 ? `<div class="then">Poi: ${poi(rest.slice(1))}</div>` : ""}`;
     }
+    this._late = false; this._first = null;
     return `<div class="lab">Prossima dose</div><div class="what"><div><span>Nessuna dose in programma. Gli orari partono dalla prima presa di ogni farmaco.</span></div></div>`;
   }
 
