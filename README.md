@@ -1,0 +1,84 @@
+# Farmaci di casa per Home Assistant
+
+Elenco dei farmaci che hai in casa, con scadenze, dentro Home Assistant.
+
+- **Scheda "Farmaci di casa"** da mettere in una sezione di qualsiasi dashboard: inquadri il codice a barre del bollino (o il DataMatrix) e il farmaco viene riconosciuto dall'elenco ufficiale AIFA.
+- **Senza codice a barre**: se nella foto non c'è un codice leggibile, l'AI legge dalla confezione nome, dosaggio, numero di pezzi e scadenza, e la scheda sceglie la confezione corrispondente nell'elenco AIFA.
+- **Scadenza letta dalla foto**: se hai configurato un'integrazione AI che accetta immagini (OpenAI, Google Gemini, Anthropic, Ollama con un modello "vision"…), la data stampata sulla confezione viene letta automaticamente. Dal DataMatrix, quando c'è, la scadenza si legge anche senza AI.
+- **A cosa serve**: un campo per annotarlo, con il pulsante *Suggerisci* (usa la stessa AI) e il link al **foglietto illustrativo ufficiale AIFA**.
+- **Sensori**: `sensor.farmaci_di_casa_confezioni`, `…_scaduti`, `…_in_scadenza` (entro 3 mesi), `…_prossima_scadenza`.
+- **Calendario** `calendar.farmaci_di_casa_scadenze`: un evento per ogni farmaco l'ultimo giorno del mese di scadenza. Comodo per le notifiche.
+
+I dati restano nella tua installazione (`.storage/farmaci.items`) e tutti i telefoni con l'app Home Assistant vedono la stessa lista.
+
+## Installazione
+
+### Manuale
+1. Copia la cartella `custom_components/farmaci` dentro la cartella `config/custom_components/` di Home Assistant (con l'add-on *File editor* o *Samba*, oppure via SSH). Se `custom_components` non esiste, creala.
+2. Riavvia Home Assistant.
+3. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → "Farmaci di casa"**.
+4. Apri la dashboard e la vista dove la vuoi (es. *Casa e servizi*) → **Modifica dashboard** → **Crea sezione** → titolo `FARMACI` → **Aggiungi scheda** → cerca **"Farmaci di casa"**. In YAML la scheda è semplicemente `type: custom:farmaci-card` (con `title: false` togli il titolo dalla fascia verde, con `title: Medicine` lo cambi). Per darle più spazio imposta la larghezza della sezione su 2 colonne.
+5. Al primo avvio l'integrazione scarica l'elenco AIFA (circa 37 MB, un paio di minuti): fino ad allora il riconoscimento dei codici non funziona.
+
+### Con HACS (consigliata: aggiornamenti con un clic)
+1. In Home Assistant apri **HACS → ⋮ (in alto a destra) → Archivi digitali personalizzati**.
+2. Archivio: `https://github.com/matatools/ha-farmaci-di-casa`, Tipo: **Integrazione** → **Aggiungi**.
+3. Cerca **Farmaci di casa** in HACS → **Scarica**, poi riavvia Home Assistant.
+4. Le nuove versioni compaiono in **Impostazioni → Aggiornamenti**.
+
+## Per leggere la scadenza dalla foto
+Serve un'integrazione **AI Task** che accetti immagini. Ad esempio aggiungi *OpenAI Conversation*, *Google Generative AI* o *Anthropic*, poi in **Impostazioni → Sistema → Generale → AI Task** scegli quella entità come predefinita. La scheda la trova da sola (in fondo alla scheda c'è scritto quale usa). Senza AI il pulsante non compare e la scadenza si scrive a mano.
+
+## Quantità e farmaci aperti
+- **Preso**: ogni volta che prendi una dose premi *Preso* sulla scheda del farmaco. Scala i pezzi rimasti (compresse, supposte, ml…) e, quando inizi una confezione nuova, segna la data di apertura. Subito dopo puoi premere *Annulla*.
+- I **pezzi per confezione** sono ricavati dalla descrizione AIFA (es. "16 COMPRESSE", "FLACONE 10 ML"); nel modulo puoi correggerli insieme a unità, dose e pezzi rimasti. Cambiando il numero di confezioni i pezzi rimasti si aggiornano.
+- **Dopo l'apertura dura**: per sciroppi, colliri, gocce e creme. La scadenza effettiva diventa la più vicina tra quella stampata e quella dopo l'apertura, e vale anche per sensori e calendario ("Da buttare (aperto)").
+
+## Hai un dubbio?
+Il pulsante **Hai un dubbio?** nella fascia verde apre una finestra dove scrivere una domanda: l'AI risponde conoscendo l'elenco dei farmaci che hai in casa (nome, principio attivo, a cosa serve, scadenza). Sono informazioni generali, non sostituiscono medico o farmacista.
+
+Per scegliere quale AI usa l'integrazione (ad esempio Claude) senza cambiare il predefinito di Home Assistant: **Impostazioni → Dispositivi e servizi → Farmaci di casa → ⚙️ Configura**.
+
+## Fotocamera dal vivo
+Il mirino dal vivo funziona se apri Home Assistant in **https** (ad esempio con Home Assistant Cloud / Nabu Casa o un certificato) o dall'app ufficiale. In **http** semplice il browser blocca il mirino: i pulsanti **Da foto** e **Fotografa la scadenza** aprono allora la fotocamera del telefono per scattare una foto.
+
+## Notifiche: esempi di automazioni
+
+**Avviso 30 giorni prima della scadenza** (sostituisci `notify.mobile_app_il_mio_telefono` con il tuo):
+
+```yaml
+alias: Farmaco in scadenza
+triggers:
+  - trigger: calendar
+    event: start
+    entity_id: calendar.farmaci_di_casa_scadenze
+    offset: "-720:00:00"
+actions:
+  - action: notify.mobile_app_il_mio_telefono
+    data:
+      title: Farmaco in scadenza tra 30 giorni
+      message: "{{ trigger.calendar_event.summary }}"
+```
+
+**Riepilogo il primo del mese**, solo se ci sono farmaci scaduti:
+
+```yaml
+alias: Farmaci scaduti, riepilogo mensile
+triggers:
+  - trigger: time
+    at: "09:00:00"
+conditions:
+  - condition: template
+    value_template: "{{ now().day == 1 and states('sensor.farmaci_di_casa_scaduti') | int(0) > 0 }}"
+actions:
+  - action: notify.mobile_app_il_mio_telefono
+    data:
+      title: "Farmaci scaduti: {{ states('sensor.farmaci_di_casa_scaduti') }}"
+      message: "{{ state_attr('sensor.farmaci_di_casa_scaduti', 'elenco') }}. Portali in farmacia nei contenitori per i farmaci scaduti."
+```
+
+## Note
+- L'elenco AIFA (open data, confezioni autorizzate) viene aggiornato da solo ogni 30 giorni.
+- I suggerimenti su "a cosa serve" vengono da un modello AI: controllali sul foglietto illustrativo.
+- Integratori e dispositivi medici non sono nell'elenco AIFA: si inseriscono scrivendo il nome.
+- Questa integrazione non è un dispositivo medico e non sostituisce medico o farmacista. I dati dei farmaci vengono dagli open data AIFA; il progetto non è collegato ad AIFA.

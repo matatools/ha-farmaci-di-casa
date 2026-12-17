@@ -1,0 +1,25 @@
+{
+  "domain": "farmaci",
+  "name": "Farmaci di casa",
+  "codeowners": [
+    "@matatools"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "http",
+    "frontend",
+    "lovelace",
+    "websocket_api"
+  ],
+  "after_dependencies": [
+    "ai_task",
+    "media_source"
+  ],
+  "documentation": "https://github.com/matatools/ha-farmaci-di-casa",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/matatools/ha-farmaci-di-casa/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.6.0"
+}
