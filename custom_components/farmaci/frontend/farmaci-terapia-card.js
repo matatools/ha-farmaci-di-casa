@@ -69,7 +69,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .tog:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:6px}
 .chev{width:10px;height:10px;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(45deg);margin:0 4px 4px 2px;transition:transform .15s;flex:none}
 .closed .chev{transform:rotate(-45deg);margin-bottom:0}
-.rias{display:inline-block;margin-top:6px;font-weight:600;background:#ffd84a;color:#1c1c1c;border-radius:8px;padding:2px 8px}.rias.due{display:inline-block;background:#fff;color:var(--red);border-radius:8px;padding:2px 8px}
+.rias{display:block;width:fit-content;margin-top:10px;font-weight:600;background:#ffd84a;color:#1c1c1c;border-radius:8px;padding:2px 8px}.rias.due{background:#fff;color:var(--red);border-radius:8px;padding:2px 8px}
 .sub{font-size:14px;color:var(--secondary-text-color)}
 #next{border-radius:14px;padding:12px 14px;background:#ffd84a;color:#1c1c1c;border-left:6px solid var(--tc,#b58900)}#next:empty{display:none}
 #next.due{background:var(--red);color:#fff;border-left-color:var(--red)}
@@ -77,11 +77,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 #next .what{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 #next .big{display:block;font-size:24px;line-height:1.15}#next .what span{display:block;font-size:15px;opacity:.92}
 #next .who{display:inline;font-size:14px;opacity:.85;margin-left:6px}
-#next .when{text-align:right;flex:none}#next .when b{font-size:24px;display:block}
+#next .what>div:first-child{flex:1 1 auto}#next .when{text-align:right;flex:0 1 auto;max-width:45%}#next .when b{font-size:24px;display:block}
 #next .now-go{background:#fff;color:var(--red);border:0;font-weight:800;font-size:17px;min-height:50px;padding:0 20px;flex:none}
 #next .then{margin-top:10px;padding-top:8px;border-top:1px solid color-mix(in srgb,currentColor 25%,transparent);font-size:15px}
 .tdot{display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--tc);margin-right:6px;vertical-align:middle;box-shadow:0 0 0 2px #fff}
-#next .tn{display:block;font-size:13px;opacity:.85}
+#next .tn{display:block;font-size:15px;margin:2px 0}#next .tn b{font-size:15px}
 .box{border:1px solid var(--divider-color);border-radius:14px;padding:12px 14px;margin-bottom:12px}
 .bh{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color);font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .bh span{text-transform:none;letter-spacing:0;font-weight:400}
@@ -296,15 +296,15 @@ class FarmaciTerapiaCard extends HTMLElement {
     const late = due.filter((x) => x.d <= now), rest = due.filter((x) => x.d > now);
     this._late = late.length > 0; this._first = (late[0] || rest[0] || {}).t || null;
     // con più terapie: pallino del colore della terapia e suo nome sotto il farmaco
-    const tn = (x) => (att.length > 1 ? `<span class="tn"><i class="tdot" style="--tc:${this.tcol(x.t)}"></i>${esc(x.t.nome)}</span>` : "");
+    const tn = (x) => `<span class="tn">${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}per <b>${esc(this.persona(x.t.persona))}</b>${att.length > 1 ? ` · ${esc(x.t.nome)}` : ""}</span>`;
     const poi = (xs) => xs.slice(0, 2).map((x) => `${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}<b>${esc(x.r.nome)}</b>${who(x)} ${x.notte ? "stanotte alle " : isToday(x.d) ? "alle " : ""}<b>${x.notte ? hm(x.d) : at(x.d)}</b>${x.pd ? " (prima di dormire)" : ""}`).join(" · ");
     if (late.length) {
-      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}${tn(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
+      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${tn(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
         ${rest.length ? `<div class="then">Poi: ${poi(rest)}</div>` : ""}`;
     }
     if (rest.length) {
       const x = rest[0];
-      return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}${tn(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
+      return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${tn(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
         ${rest.length > 1 ? `<div class="then">Poi: ${poi(rest.slice(1))}</div>` : ""}`;
     }
     this._late = false; this._first = null;
