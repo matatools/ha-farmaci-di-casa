@@ -86,6 +86,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .bh{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color);font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .bh span{text-transform:none;letter-spacing:0;font-weight:400}
 .grp .bh{color:var(--tc)}
+.box.grp{border:0;padding:0;margin:0 0 16px}
+#md .dw{padding:18px 20px 20px}#md .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#md h2{margin:0;font-size:26px;font-weight:800;line-height:1.15}#md .x{min-width:44px;min-height:44px;padding:0;font-size:18px;border-radius:50%}
+#md .pos{font-size:16px;margin:12px 0 4px}#md dl{margin:10px 0;font-size:15px}#md dt{color:var(--secondary-text-color);font-size:13px;margin-top:10px}#md dd{margin:2px 0 0}
+#md dd.due{color:var(--red);font-weight:700}#md dd.warn{color:var(--amb);font-weight:600}
+#md .bell{min-height:38px;font-size:14px;border-radius:20px}#md .bell[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+#md .mops{display:flex;flex-direction:column;gap:8px;margin-top:16px}#md .mops .tk{margin:0}
 .ag{list-style:none;margin:0;padding:0}
 .ag li{display:grid;grid-template-columns:52px 22px minmax(0,1fr);gap:6px;align-items:center;padding:6px 0;font-size:16px}
 .ag time{font-weight:700;font-variant-numeric:tabular-nums}
@@ -94,13 +101,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ag li.fatto{color:var(--secondary-text-color)}.ag li.fatto b{font-weight:500}
 .ag em{font-style:normal;color:var(--red);font-weight:700;font-size:14px}.ag small{color:var(--secondary-text-color)}.ag .nt{font-style:italic}
 .lock{background:color-mix(in srgb,var(--amb) 14%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:2px 0 6px}
-.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--divider-color)}
-.bh+.rw,.lock+.rw{border-top:0}
-.rn{font-size:18px;font-weight:700;line-height:1.2}
-.rd{font-size:14px;color:var(--secondary-text-color)}
+.cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--tc,var(--acc))}
+.lock+.lock{margin-top:8px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:10px;margin-top:6px}
+.mt{display:flex;flex-direction:column;gap:5px;padding:11px 12px 12px;border:1px solid var(--divider-color);border-top:6px solid var(--tc,var(--acc));border-radius:14px;background:var(--card-background-color);cursor:pointer}
+.mt.due{border-color:var(--red);border-top-color:var(--red);background:color-mix(in srgb,var(--red) 7%,var(--card-background-color,#fff))}
+.mt.warn{border-top-color:var(--amb)}
+.mopen{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:6px}.mopen:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.rn{font-size:19px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+.rd{font-size:14px;font-weight:600;color:var(--secondary-text-color)}
+.rx{font-size:13px;line-height:1.3;color:var(--secondary-text-color);flex:1}.rx.due{color:var(--red);font-weight:700}.rx.warn{color:var(--amb);font-weight:600}
 .rs{font-size:14px}.rs .due{color:var(--red);font-weight:700}.rs .warn{color:var(--amb);font-weight:600}
 .dots{display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px}.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--acc)}.dots i.on{background:var(--acc)}
-.tk{grid-row:1 / span 3;grid-column:2;border:0;min-width:96px;min-height:48px;padding:6px 10px;font-weight:800;background:var(--primary-text-color);color:var(--card-background-color);line-height:1.2}
+.tk{border:0;width:100%;min-height:42px;margin-top:2px;padding:6px 10px;font-weight:800;background:var(--primary-text-color);color:var(--card-background-color);line-height:1.2}
 .tk.red{background:var(--red);color:#fff}
 .tk.off{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent);color:var(--secondary-text-color);font-weight:600;font-size:13px}
 .tk.arm{background:var(--red);color:#fff;font-size:13px}
@@ -151,6 +164,7 @@ const HTML = `<ha-card>
  <div id="oldBox"></div>
 </div>
 </ha-card>
+<dialog id="md"><div class="dw" id="mdBody"></div></dialog>
 <dialog id="pd"><form id="pf" method="dialog">
  <h2 id="pdT">Modifica presa</h2>
  <label for="pR">Farmaco</label><select id="pR"></select>
@@ -265,6 +279,7 @@ class FarmaciTerapiaCard extends HTMLElement {
     const old = this.visibili().filter((t) => !this.inCorso(t));
     $("oldBox").innerHTML = old.length ? `<details><summary>Terapie concluse o non ancora iniziate (${old.length})</summary>${old.map((t) => `<div class="old"><span><b>${esc(t.nome)}</b> <span class="sub">${esc(this.persona(t.persona))} · ${t.inizio ? "dal " + dateLab(t.inizio) : ""}${t.fine ? " al " + dateLab(t.fine) : ""}${t.attiva ? "" : " · sospesa"}</span></span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>`).join("")}</details>` : "";
     this.renderHist();
+    if (this.$("md").open && this.mdKey) this.openMd(...this.mdKey.split("|"));
   }
 
   // terapie chiuse: ricordate su questo dispositivo
@@ -332,6 +347,19 @@ class FarmaciTerapiaCard extends HTMLElement {
     // prima le tipologie con dosi regolari, poi quelle solo al bisogno
     const regolare = (k) => per[k].some((r) => r.modo !== "bisogno");
     ordine.sort((a, b) => regolare(b) - regolare(a));
+    // tutte le tessere in un'unica griglia (ordinate per tipologia, che compare in cima alla tessera);
+    // l'avviso "uno alla volta" del gruppo resta sopra, una volta sola
+    const locks = [], tiles = [];
+    for (const k of ordine) {
+      const rr = per[k], g = rr[0].gruppo && rr.length > 1 && rr.every((r) => r.gruppo === rr[0].gruppo) ? rr[0].gruppo : "";
+      let lock = "";
+      if (g) {
+        const b = rr.map((r) => this.st(r).blocco).filter((x) => x && x.until * 1000 > now).sort((a, b2) => b2.until - a.until)[0];
+        if (b) { lock = "1"; locks.push(`<div class="lock"><b>${esc(k)}, uno alla volta.</b> Ultimo: <b>${esc(b.nome)} ${esc(when(b.ts * 1000))}</b>.<br>Il prossimo ${esc(/i$/.test(k) ? k.toLowerCase().replace(/i$/, "o") : "farmaco del gruppo")} <b>dalle ${isTomorrow(b.until * 1000) && new Date(b.until * 1000).getHours() < 8 ? hm(b.until * 1000) + "</b> di stanotte" : at(b.until * 1000) + "</b>"}.</div>`); }
+      }
+      for (const r of rr) tiles.push(this.riga(t, r, now, !!lock, k));
+    }
+    return `${locks.join("")}<div class="mgrid">${tiles.join("")}</div>`;
     return ordine.map((k) => {
       const rr = per[k], g = rr[0].gruppo && rr.length > 1 && rr.every((r) => r.gruppo === rr[0].gruppo) ? rr[0].gruppo : "";
       // blocco del gruppo: scritto una volta sola in cima
@@ -341,29 +369,58 @@ class FarmaciTerapiaCard extends HTMLElement {
         if (b) lock = `<div class="lock">Ultimo: <b>${esc(b.nome)} ${esc(when(b.ts * 1000))}</b>.<br>Il prossimo ${esc(/i$/.test(k) ? k.toLowerCase().replace(/i$/, "o") : "farmaco del gruppo")} <b>dalle ${isTomorrow(b.until * 1000) && new Date(b.until * 1000).getHours() < 8 ? hm(b.until * 1000) + "</b> di stanotte" : at(b.until * 1000) + "</b>"}.</div>`;
       }
       return `<div class="box grp"><h3 class="bh">${esc(k)}${g ? " <span>uno alla volta</span>" : ""}</h3>${lock}
-        ${rr.map((r) => this.riga(t, r, now, !!lock)).join("")}</div>`;
+        <div class="mgrid">${rr.map((r) => this.riga(t, r, now, !!lock)).join("")}</div></div>`;
     }).join("");
   }
 
-  riga(t, r, now, gruppoBloccato) {
+  // stato di un farmaco del piano: testo, classe (due/warn) e tasto
+  statoRiga(t, r, now, gruppoBloccato) {
     const s = this.st(r), last = s.ultima ? s.ultima * 1000 : null, nxt = s.next ? s.next * 1000 : null, ear = s.earliest ? s.earliest * 1000 : null;
-    const n = s.oggi || 0, tot = r.modo === "volte" ? r.volte : r.modo === "orari" ? r.orari.length : 0;
-    const dots = tot ? `<span class="dots" aria-hidden="true">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>oggi ${n} di ${tot}` : `oggi ${n ? n + (n === 1 ? " presa" : " prese") : "nessuna"}`;
     let st = "", cls = "";
     const bloccato = s.blocco && s.blocco.until * 1000 > now;
-    if (bloccato && !gruppoBloccato) { st = `bloccato fino alle ${at(s.blocco.until * 1000)}`; cls = "warn"; }
+    if (bloccato && !gruppoBloccato) { st = `bloccato fino alle ${atN(s.blocco.until * 1000)}`; cls = "warn"; }
     else if (s.max) { st = "massimo di oggi raggiunto"; cls = "warn"; }
     else if (nxt && nxt <= now) { st = "da prendere ora"; cls = "due"; }
-    else if (nxt && !bloccato && s.notte) st = `prossima alle ${hm(nxt)}${isToday(nxt) ? "" : " (stanotte)"} · ${s.prima_di_dormire ? "o prima di dormire, dalle " + hm(s.promemoria * 1000) : "promemoria " + when(s.promemoria * 1000)}`;
-    else if (nxt && !bloccato) st = `prossima ${r.modo !== "ogni" ? "alle" : "dalle"} ${at(nxt)}`;
-    else if (ear && ear > now && !bloccato) { st = `non prima delle ${at(ear)}`; cls = "warn"; }
+    else if (nxt && !bloccato && s.notte) st = `prossima alle ${hm(nxt)}${isToday(nxt) ? "" : " (stanotte)"}${s.prima_di_dormire ? ", o prima di dormire dalle " + hm(s.promemoria * 1000) : ""}`;
+    else if (nxt && !bloccato) st = `prossima ${isToday(nxt) ? (r.modo !== "ogni" ? "alle " : "dalle ") + hm(nxt) : when(nxt)}`;
+    else if (ear && ear > now && !bloccato) { st = `non prima delle ${atN(ear)}`; cls = "warn"; }
+    else if (bloccato) cls = "warn";
     if (last && !isToday(last) && !st) st = `ultima ${when(last)}`;
     const wait = ear && ear > now;
-    const btn = wait ? `<button type="button" class="tk off" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">dalle<br>${atN(ear)}</button>`
+    const btn = wait ? `<button type="button" class="tk off" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">Non prima delle ${atN(ear)}</button>`
       : `<button type="button" class="tk${cls === "due" ? " red" : ""}" data-take="${esc(t.id)}|${esc(r.id)}">Presa</button>`;
-    return `<div class="rw${cls === "due" ? " due" : ""}"><div class="rn">${esc(r.nome)}</div>${btn}
-      <div class="rd">${esc(posologia(r))}${r.nota ? ` · ${esc(r.nota)}` : ""}</div>
-      <div class="rs">${dots}${st ? ` · <span class="${cls}">${esc(st)}</span>` : ""}</div></div>`;
+    return { s, st, cls, btn, last, nxt, ear, bloccato };
+  }
+
+  riga(t, r, now, gruppoBloccato, cat) {
+    const { s, st, cls, btn } = this.statoRiga(t, r, now, gruppoBloccato);
+    const n = s.oggi || 0, tot = r.modo === "volte" ? r.volte : r.modo === "orari" ? r.orari.length : 0;
+    const dots = tot ? `<span class="dots" aria-hidden="true">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>oggi ${n} di ${tot}` : `oggi ${n ? n + (n === 1 ? " presa" : " prese") : "nessuna"}`;
+    const freq = r.modo === "volte" ? `${r.volte} al giorno` : r.modo === "ogni" ? `ogni ${num(r.ogni)} ore` : r.modo === "orari" ? r.orari.join(", ") : "al bisogno";
+    return `<div class="mt ${cls}" data-md="${esc(t.id)}|${esc(r.id)}" role="group" aria-label="${esc(r.nome)}">
+      <button type="button" class="mopen" data-md="${esc(t.id)}|${esc(r.id)}">${cat ? `<span class="cat">${esc(cat)}</span>` : ""}<span class="rn">${esc(r.nome)}</span><span class="rd">${esc([r.dose, freq].filter(Boolean).join(" · "))}</span></button>
+      <div class="rs">${dots}</div>
+      <div class="rx ${cls}">${esc(st)}</div>
+      ${btn}</div>`;
+  }
+
+  // dettaglio di un farmaco del piano
+  openMd(tid, rid) {
+    const t = this.d.terapie.find((x) => x.id === tid), r = t?.righe.find((x) => x.id === rid), $ = (i) => this.$(i);
+    if (!r) { if ($("md").open) $("md").close(); return; }
+    this.mdKey = `${tid}|${rid}`;
+    const now = Date.now(), { s, st, cls, btn, last } = this.statoRiga(t, r, now, false), sc = this.scortaStato(t, r);
+    const n = s.oggi || 0, tot = r.modo === "volte" ? r.volte : r.modo === "orari" ? r.orari.length : 0;
+    $("mdBody").innerHTML = `<div class="dh"><div><h2>${esc(r.nome)}</h2><div class="sub">${esc(tipo(r))} · ${esc(t.nome)}</div></div><button type="button" class="x" data-mdx aria-label="Chiudi">✕</button></div>
+      <p class="pos">${esc(posologia(r))}</p>${r.nota ? `<p class="sub">${esc(r.nota)}</p>` : ""}
+      <dl><dt>Oggi</dt><dd>${tot ? `${n} di ${tot}` : n ? n + (n === 1 ? " presa" : " prese") : "nessuna presa"}</dd>
+      <dt>Ultima presa</dt><dd>${last ? esc(when(last)) : "nessuna"}</dd>
+      ${st ? `<dt>Stato</dt><dd class="${cls}">${esc(st)}</dd>` : ""}
+      ${s.blocco && s.blocco.until * 1000 > now ? `<dt>Gruppo</dt><dd>Hai preso ${esc(s.blocco.nome)} ${esc(when(s.blocco.ts * 1000))}: si sblocca alle ${esc(atN(s.blocco.until * 1000))}</dd>` : ""}
+      <dt>Scorte</dt><dd>${esc(sc.txt)}${sc.fix ? ` <span class="sub">(${esc(sc.fix)})</span>` : ""}</dd>
+      ${r.modo === "bisogno" ? "" : `<dt>Promemoria sul telefono</dt><dd><button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">${r.avviso ? "Sì · tocca per toglierlo" : "No · tocca per attivarlo"}</button></dd>`}</dl>
+      <div class="mops">${btn}<button type="button" data-past="${esc(t.id)}|${esc(r.id)}">Presa a un altro orario</button><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>`;
+    if (!$("md").open) $("md").showModal();
   }
 
   // stato delle scorte di un farmaco del piano: buy (da comprare), soon (in esaurimento), ok, unk (non si sa)
@@ -415,8 +472,13 @@ class FarmaciTerapiaCard extends HTMLElement {
 
   /* ---------- azioni ---------- */
   async onClick(e) {
-    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog]");
+    if (e.target === this.$("md") || e.target.closest("[data-mdx]")) return this.$("md").close();
+    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog],[data-past],[data-md]");
     if (!b) return;
+    if (b.dataset.md) return this.openMd(...b.dataset.md.split("|"));
+    const inMd = !!b.closest("#md");
+    if (inMd && !b.dataset.bell && !(b.dataset.wait && !b.classList.contains("arm"))) this.$("md").close();
+    if (b.dataset.past) { const [tid, rid] = b.dataset.past.split("|"); this.openPresa(null); this.$("pR").value = `${tid}|${rid}`; this.$("pR").onchange(); return; }
     if (b.dataset.tog) return this.toggle(b.dataset.tog);
     if (b.dataset.et) return this.openEditor(this.d.terapie.find((t) => t.id === b.dataset.et));
     if (b.dataset.ep) return this.openPresa(this.d.prese.find((p) => p.id === b.dataset.ep));

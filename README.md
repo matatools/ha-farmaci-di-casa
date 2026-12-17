@@ -59,6 +59,8 @@ Le dosi sono quelle che inserisci tu: per dubbi su dosi e combinazioni chiedi al
 
 I farmaci sono tessere in ordine alfabetico, due per riga sul telefono: nome grande, dosaggio e forma ("600 mg compresse"), a cosa serve, quantità e scadenza. Il bordo in alto è arancione se il farmaco è in scadenza o quasi finito, rosso se è scaduto. Toccando una tessera si apre il dettaglio con confezione, principio attivo, foglietto e i tasti Preso, Modifica, Elimina. Il filtro **Quasi finiti** mostra i farmaci con un terzo della confezione o meno.
 
+Anche nella **terapia** ogni farmaco è una tessera, con la tipologia in cima, dose e frequenza, i pallini delle prese di oggi, la prossima dose e il tasto Presa. Toccando la tessera si apre il dettaglio: ultima presa, stato, scorte, promemoria sì/no, presa a un altro orario e modifica del piano.
+
 ## Vista a tabella
 L'elenco è mostrato come **tabella** (Farmaco, Scadenza, Quantità, A cosa serve, azioni): tocca l'intestazione di una colonna per ordinare, di nuovo per invertire. Con il selettore **Tabella / Schede** torni alla vista a schede (la scelta resta memorizzata sul dispositivo). Sui telefoni la tabella si dispone a righe impilate. Per fissare la vista: `vista: schede` nella configurazione della scheda.
 
