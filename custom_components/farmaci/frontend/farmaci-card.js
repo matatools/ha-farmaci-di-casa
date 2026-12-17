@@ -4,6 +4,21 @@ const MESI = ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ot
 const C32 = "0123456789BCDFGHJKLMNPQRSTUVWXYZ";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+
+// Iscrizione websocket robusta: riprova finché l'integrazione non è pronta (es. durante un riavvio) e si rinnova alla riconnessione.
+function farmaciSubscribe(card, type, onMsg, onWait) {
+  const conn = card._hass.connection;
+  let unsub = null, timer = null, gen = 0;
+  const go = () => {
+    const my = ++gen;
+    clearTimeout(timer);
+    conn.subscribeMessage(onMsg, { type })
+      .then((u) => { if (my !== gen) { u(); return; } unsub = u; })
+      .catch((e) => { if (my !== gen) return; if (onWait) onWait(e); timer = setTimeout(go, 4000); });
+  };
+  conn.addEventListener("ready", () => { const u = unsub; unsub = null; if (u) Promise.resolve().then(u).catch(() => {}); go(); });
+  go();
+}
 /* ---------- codici ---------- */
 function code32(t) {
   t = String(t).toUpperCase().replace(/^A/, "");
@@ -361,10 +376,8 @@ class FarmaciCard extends HTMLElement {
     // title: "…" cambia il titolo nella fascia verde, title: false lo nasconde
     const ttl = (this._config || {}).title;
     if (ttl === false || ttl === "") $("top").hidden = true; else if (ttl) $("ttl").textContent = ttl;
-    this._hass.connection
-      .subscribeMessage((m) => { this.items = m.items || []; this.render(); }, { type: "farmaci/subscribe" })
-      .then((u) => (this._unsub = u))
-      .catch((e) => { $("list").innerHTML = `<div class="empty">Integrazione non pronta: ${esc(e.message || e.code)}</div>`; });
+    farmaciSubscribe(this, "farmaci/subscribe", (m) => { this.items = m.items || []; this.render(); },
+      () => { if (!this.items.length) $("list").innerHTML = '<div class="empty">Home Assistant si sta avviando, attendo l’integrazione Farmaci…</div>'; });
     this.loadStatus();
 
     $("scanBtn").onclick = () => this.startScan("code");

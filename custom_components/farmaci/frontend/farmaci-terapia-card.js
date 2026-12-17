@@ -24,6 +24,21 @@ const posologia = (r) => {
   return [r.dose, p].filter(Boolean).join(" · ") + (r.max_giorno ? ` · max ${r.max_giorno} al giorno` : "");
 };
 
+
+// Iscrizione websocket robusta: riprova finché l'integrazione non è pronta (es. durante un riavvio) e si rinnova alla riconnessione.
+function farmaciSubscribe(card, type, onMsg, onWait) {
+  const conn = card._hass.connection;
+  let unsub = null, timer = null, gen = 0;
+  const go = () => {
+    const my = ++gen;
+    clearTimeout(timer);
+    conn.subscribeMessage(onMsg, { type })
+      .then((u) => { if (my !== gen) { u(); return; } unsub = u; })
+      .catch((e) => { if (my !== gen) return; if (onWait) onWait(e); timer = setTimeout(go, 4000); });
+  };
+  conn.addEventListener("ready", () => { const u = unsub; unsub = null; if (u) Promise.resolve().then(u).catch(() => {}); go(); });
+  go();
+}
 const CSS = `
 :host{display:block;color:var(--primary-text-color);--acc:#00875a;--red:var(--error-color,#d1242f);--amb:var(--warning-color,#c77700);--pk:color-mix(in srgb,#e0607e 12%,var(--card-background-color,#fff))}
 *{box-sizing:border-box;min-width:0}
@@ -149,9 +164,10 @@ class FarmaciTerapiaCard extends HTMLElement {
     const $ = (i) => this.$(i), cfg = this._config || {};
     if (cfg.title === false || cfg.title === "") this.shadowRoot.querySelector(".top h1").textContent = "";
     else if (cfg.title) $("ttl").textContent = cfg.title;
-    this._hass.connection.subscribeMessage((m) => { this.d = m; this.render(); }, { type: "farmaci/terapie/subscribe" })
-      .catch((e) => { $("list").innerHTML = `<div class="empty">Integrazione non pronta: ${esc(e.message || e.code)}</div>`; });
-    this._hass.connection.subscribeMessage((m) => { this.items = m.items || []; }, { type: "farmaci/subscribe" }).catch(() => {});
+    this._loaded = false;
+    farmaciSubscribe(this, "farmaci/terapie/subscribe", (m) => { this.d = m; this._loaded = true; this.render(); },
+      () => { if (!this._loaded) $("list").innerHTML = '<div class="empty">Home Assistant si sta avviando, attendo l’integrazione Farmaci…</div>'; });
+    farmaciSubscribe(this, "farmaci/subscribe", (m) => { this.items = m.items || []; this.render(); });
     setInterval(() => this.render(), 30000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) this.render(); });
 
@@ -324,8 +340,13 @@ class FarmaciTerapiaCard extends HTMLElement {
   notifyServices() { return Object.keys(this._hass.services.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort(); }
   suggestNotify(pid) {
     const trk = this._hass.states[pid]?.attributes?.device_trackers || [], svcs = this.notifyServices();
-    for (const d of trk) { const s = "mobile_app_" + d.split(".")[1]; if (svcs.includes(s)) return s; }
-    return "";
+    const objs = trk.map((d) => d.split(".")[1]);
+    for (const o of objs) if (svcs.includes("mobile_app_" + o)) return "mobile_app_" + o;
+    for (const o of objs) { const s = svcs.find((x) => x.startsWith("mobile_app_" + o + "_")); if (s) return s; }
+    // ultima possibilità: il nome del telefono contiene il nome della persona (es. iphone_di_mario)
+    const nome = this.persona(pid).toLowerCase().replace(/[^a-z]/g, "");
+    const tel = svcs.filter((x) => /iphone|pixel|galaxy|sm_|phone/.test(x) && nome.length > 2 && x.replace(/_/g, "").includes(nome.slice(0, 5)));
+    return tel.length === 1 ? tel[0] : "";
   }
   openEditor(t) {
     const $ = (i) => this.$(i), persone = Object.keys(this._hass.states).filter((e) => e.startsWith("person.")).sort();
@@ -333,7 +354,10 @@ class FarmaciTerapiaCard extends HTMLElement {
     this.editT = t;
     const pid = t ? t.persona : (this._config || {}).persona || me;
     $("edT").textContent = t ? "Modifica piano" : "Nuova terapia";
-    $("ePers").innerHTML = persone.map((p) => `<option value="${esc(p)}">${esc(this.persona(p))}</option>`).join("") + (pid && !persone.includes(pid) ? `<option value="${esc(pid)}">${esc(pid)}</option>` : "");
+    const nomi = {}; persone.forEach((p) => { const n = this.persona(p); nomi[n] = (nomi[n] || 0) + 1; });
+    const reale = (p) => { const a = this._hass.states[p].attributes; return (a.user_id ? 2 : 0) + ((a.device_trackers || []).length ? 1 : 0); };
+    persone.sort((a, b) => reale(b) - reale(a) || this.persona(a).localeCompare(this.persona(b)));
+    $("ePers").innerHTML = persone.map((p) => `<option value="${esc(p)}">${esc(this.persona(p))}${nomi[this.persona(p)] > 1 ? " (" + esc(p.replace("person.", "")) + (reale(p) ? "" : ", senza dispositivi") + ")" : ""}</option>`).join("") + (pid && !persone.includes(pid) ? `<option value="${esc(pid)}">${esc(pid)}</option>` : "");
     $("ePers").value = pid;
     $("eNot").innerHTML = `<option value="">Nessun promemoria</option>` + this.notifyServices().map((s) => `<option value="${esc(s)}">${esc(s.replace("mobile_app_", "App: ").replace(/_/g, " "))}</option>`).join("")
       + (t?.notify && !this.notifyServices().includes(t.notify) ? `<option value="${esc(t.notify)}">${esc(t.notify)}</option>` : "");
