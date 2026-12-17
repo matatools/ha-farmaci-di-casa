@@ -41,7 +41,8 @@ Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-car
 - **Nuova terapia**: nome, persona, telefono che riceve i promemoria (app Companion), date di inizio e fine.
 - Per ogni farmaco: dose, quando (N volte al giorno, ogni N ore, orari fissi, al bisogno con intervallo minimo), massimo al giorno, nota, collegamento al farmaco di casa per **scalare le scorte** a ogni presa.
 - **Layout**: in alto cosa prendere adesso e cosa viene dopo; poi l'agenda di oggi e stanotte (prese fatte e da fare); poi i farmaci per tipologia, con il blocco del gruppo scritto una volta sola; in fondo scorte e storico.
-- **Colori**: ogni terapia ha il suo colore (blu, viola, …), diverso dal verde dei farmaci in casa; il riquadro in alto è rosso quando c'è da prendere qualcosa, grigio con il colore della terapia quando si aspetta la prossima dose.
+- **Colori**: ogni terapia ha il suo colore (blu, viola, …), diverso dal verde dei farmaci in casa; il riquadro in alto è rosso quando c'è da prendere qualcosa, giallo quando si aspetta la prossima dose.
+- **Terapie apribili e chiudibili**: tocca il nome della terapia per chiuderla; da chiusa mostra solo cosa prendere ora o la prossima dose. Ogni dispositivo ricorda le terapie chiuse.
 - **Scorte e da comprare**: in cima a ogni terapia un riquadro dice cosa comprare (rosso), cosa sta per finire (arancione), cosa basta e cosa va verificato (farmaco non collegato o pezzi per confezione non indicati). Con la data di fine indica quante unità mancano fino alla fine.
 - **Tipologia** (Antidolorifici, Lassativi, Integratori…): nella scheda i farmaci di una terapia sono raggruppati per tipologia; l'AI la compila quando legge il piano.
 - **Non insieme a (gruppo)**: i farmaci con lo stesso gruppo (es. `antidolorifici`) non si sovrappongono; dopo averne preso uno, gli altri restano bloccati finché non scade il suo intervallo.

@@ -62,10 +62,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .ter{margin-bottom:18px;border:2px solid var(--tc);border-radius:16px;overflow:hidden}.ter:last-child{margin-bottom:0}
 .tb{padding:12px}
 .th{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t b" "s s";gap:2px 12px;align-items:center;background:var(--tc);color:#fff;padding:12px 14px}.th .sub{color:#fff;opacity:.9}
-.th h2{grid-area:t;margin:0;font-size:22px;font-weight:700}.th .sub{grid-area:s}.th button{grid-area:b}
-.th button{min-height:36px;font-size:14px;padding:0 12px;background:#fff;color:#121212;border-color:transparent;font-weight:600}
+.th h2{grid-area:t;margin:0;font-size:22px;font-weight:700}.th .sub{grid-area:s}.th .ed{grid-area:b}
+.th .ed{min-height:36px;font-size:14px;padding:0 12px;background:#fff;color:#121212;border-color:transparent;font-weight:600}
+.th{cursor:pointer}.th h2{font-size:22px}
+.tog{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:36px;font:inherit;font-weight:700;color:#fff}
+.tog:focus-visible{outline:3px solid #fff;outline-offset:2px;border-radius:6px}
+.chev{width:10px;height:10px;border-right:3px solid #fff;border-bottom:3px solid #fff;transform:rotate(45deg);margin:0 4px 4px 2px;transition:transform .15s;flex:none}
+.closed .chev{transform:rotate(-45deg);margin-bottom:0}
+.rias{display:inline-block;margin-top:6px;font-weight:600;background:#ffd84a;color:#1c1c1c;border-radius:8px;padding:2px 8px}.rias.due{display:inline-block;background:#fff;color:var(--red);border-radius:8px;padding:2px 8px}
 .sub{font-size:14px;color:var(--secondary-text-color)}
-#next{border-radius:14px;padding:12px 14px;background:color-mix(in srgb,var(--primary-text-color) 6%,transparent);border-left:6px solid var(--tc,var(--secondary-text-color))}#next:empty{display:none}
+#next{border-radius:14px;padding:12px 14px;background:#ffd84a;color:#1c1c1c;border-left:6px solid var(--tc,#b58900)}#next:empty{display:none}
 #next.due{background:var(--red);color:#fff;border-left-color:var(--red)}
 #next .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;opacity:.85}
 #next .what{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
@@ -247,7 +253,8 @@ class FarmaciTerapiaCard extends HTMLElement {
       const g = t.inizio ? Math.floor((new Date(today() + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const tot = t.inizio && t.fine ? Math.floor((new Date(t.fine + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const sub = [this.multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
-      return `<section class="ter" style="--tc:${this.tcol(t)}"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica</button></div><div class="tb">
+      const chiusa = this.chiuse().has(t.id);
+      return `<section class="ter${chiusa ? " closed" : ""}" style="--tc:${this.tcol(t)}"><div class="th" data-tog="${esc(t.id)}"><h2><button type="button" class="tog" data-tog="${esc(t.id)}" aria-expanded="${!chiusa}" aria-controls="tb-${esc(t.id)}"><span class="chev" aria-hidden="true"></span>${esc(t.nome)}</button></h2><span class="sub">${esc(sub)}${chiusa ? this.riassunto(t, now) : ""}</span><button type="button" class="ed" data-et="${esc(t.id)}">Modifica</button></div><div class="tb" id="tb-${esc(t.id)}"${chiusa ? " hidden" : ""}>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
         ${this.oggiHtml(t, now)}
         ${this.gruppiHtml(t, now)}
@@ -258,6 +265,22 @@ class FarmaciTerapiaCard extends HTMLElement {
     const old = this.visibili().filter((t) => !this.inCorso(t));
     $("oldBox").innerHTML = old.length ? `<details><summary>Terapie concluse o non ancora iniziate (${old.length})</summary>${old.map((t) => `<div class="old"><span><b>${esc(t.nome)}</b> <span class="sub">${esc(this.persona(t.persona))} · ${t.inizio ? "dal " + dateLab(t.inizio) : ""}${t.fine ? " al " + dateLab(t.fine) : ""}${t.attiva ? "" : " · sospesa"}</span></span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>`).join("")}</details>` : "";
     this.renderHist();
+  }
+
+  // terapie chiuse: ricordate su questo dispositivo
+  chiuse() { try { return new Set(JSON.parse(localStorage.getItem("farmaci-terapie-chiuse") || "[]")); } catch { return new Set(); } }
+  toggle(id) {
+    const c = this.chiuse();
+    if (c.has(id)) c.delete(id); else c.add(id);
+    try { localStorage.setItem("farmaci-terapie-chiuse", JSON.stringify([...c])); } catch {}
+    this.render();
+  }
+  // una riga sotto il nome quando la terapia è chiusa: cosa prendere ora o la prossima dose
+  riassunto(t, now) {
+    const xs = this.prossime([t]), late = xs.filter((x) => x.d <= now), nx = xs.find((x) => x.d > now);
+    if (late.length) return `<span class="rias due">Da prendere ora: ${late.map((x) => esc(x.r.nome)).join(", ")}</span>`;
+    if (nx) return `<span class="rias">Prossima: ${esc(nx.r.nome)} ${nx.notte ? "stanotte alle " + hm(nx.d) : (isToday(nx.d) ? "alle " : "") + at(nx.d)}</span>`;
+    return "";
   }
 
   // prossime dosi regolari di tutte le terapie in corso, in ordine di orario
@@ -392,8 +415,9 @@ class FarmaciTerapiaCard extends HTMLElement {
 
   /* ---------- azioni ---------- */
   async onClick(e) {
-    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep]");
+    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog]");
     if (!b) return;
+    if (b.dataset.tog) return this.toggle(b.dataset.tog);
     if (b.dataset.et) return this.openEditor(this.d.terapie.find((t) => t.id === b.dataset.et));
     if (b.dataset.ep) return this.openPresa(this.d.prese.find((p) => p.id === b.dataset.ep));
     const [tid, rid] = (b.dataset.take || b.dataset.bell).split("|");
