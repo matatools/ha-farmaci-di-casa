@@ -36,6 +36,7 @@ Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-car
 - **Non insieme a (gruppo)**: i farmaci con lo stesso gruppo (es. `antidolorifici`) non si sovrappongono; dopo averne preso uno, gli altri restano bloccati finché non scade il suo intervallo.
 - **Incolla il piano**: l'AI trasforma il testo di una prescrizione in righe da controllare prima di salvare.
 - **Presa ora** registra data e ora; una presa in anticipo chiede conferma; storico modificabile e copiabile.
+- Sensore **Prossima dose** (`sensor.farmaci_di_casa_prossima_dose`): orario della prossima dose; negli attributi farmaco, dose, persona e l'elenco `da_prendere` delle dosi già dovute, utile per automazioni e riquadri.
 - **Promemoria sul telefono** all'ora della dose, con i tasti **Presa** e **Tra 15 minuti** nella notifica, anche ad app chiusa.
 
 Le dosi sono quelle che inserisci tu: per dubbi su dosi e combinazioni chiedi al medico o al farmacista.
