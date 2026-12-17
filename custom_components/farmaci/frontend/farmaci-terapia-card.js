@@ -82,6 +82,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .sc{font-size:13px;color:var(--secondary-text-color);border-top:1px dashed var(--divider-color);padding-top:6px;margin-top:2px}.sc b{color:var(--primary-text-color)}
 .lowbar{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--amb) 14%,transparent);color:var(--primary-text-color);font-size:14px}
 .sc.low{color:var(--amb);font-weight:600}.sc.low b{color:inherit}
+.stock{margin:0 0 14px;border-radius:12px;padding:0 12px;border:2px solid var(--divider-color)}
+.stock.buy{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent)}.stock.soon{border-color:var(--amb);background:color-mix(in srgb,var(--amb) 10%,transparent)}
+.stock>summary{min-height:48px;font-size:15px;font-weight:400;gap:10px;justify-content:space-between}.stock>summary .more{font-size:13px;color:var(--secondary-text-color);text-decoration:underline;flex:none}
+.stock ul{list-style:none;margin:0;padding:0 0 10px}.stock li{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px;align-items:baseline;padding:7px 0;border-top:1px solid var(--divider-color);font-size:14px}
+.stock small{color:var(--secondary-text-color)}.stock .hint{margin:0 0 10px;font-size:13px;color:var(--secondary-text-color)}
+.pill{display:inline-block;text-align:center;border-radius:20px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.buy{background:var(--red);color:#fff}.pill.soon{background:var(--amb);color:#fff}.pill.ok{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.pill.unk{border:1px solid var(--divider-color);color:var(--secondary-text-color)}
+.stock details,.stock{margin-top:0}
 .tg{margin-bottom:14px}.tg:last-child{margin-bottom:0}
 .cath{margin:4px 0 8px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--acc)}.cath span{font-weight:400;text-transform:none;letter-spacing:0;color:var(--secondary-text-color);font-size:13px}
 .empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
@@ -231,7 +239,7 @@ class FarmaciTerapiaCard extends HTMLElement {
       const sub = [multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
       return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
-        ${(() => { const low = t.righe.filter((r) => this.st(r).scorta?.basso).map((r) => r.nome); return low.length ? `<p class="lowbar">Scorte da controllare: <b>${low.map(esc).join(", ")}</b></p>` : ""; })()}
+        ${this.scortePanel(t)}
         ${this.gruppiHtml(t)}</section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
@@ -275,6 +283,38 @@ class FarmaciTerapiaCard extends HTMLElement {
       <div class="r1"><div class="cat">${esc(r.nota || (r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
       <h3>${esc(r.nome)}</h3><div class="pos">${esc(posologia(r))}</div>${dots}
       <div class="st ${cls}">${st}</div>${scorta}${btn}</article>`;
+  }
+
+  // stato delle scorte di un farmaco del piano: buy (da comprare), soon (in esaurimento), ok, unk (non si sa)
+  scortaStato(t, r) {
+    const sc = this.st(r).scorta;
+    const giorni = (g) => g < 1 ? "meno di un giorno" : Math.floor(g) + (Math.floor(g) === 1 ? " giorno" : " giorni");
+    if (!r.item_id) return { k: "unk", txt: "non collegato a un farmaco di casa", fix: "collegalo in Modifica piano" };
+    if (!sc || sc.unita === null) return { k: "unk", txt: "quantità in casa non nota", fix: "indica i pezzi per confezione tra i farmaci di casa" };
+    const u = `${num(sc.unita)} ${sc.nome_unita}`;
+    if (sc.unita <= 0) return { k: "buy", txt: "finito" };
+    if (sc.mancano) return { k: "buy", txt: `${u} in casa · fino al ${dateLab(t.fine)} ne mancano ${num(sc.mancano)}` };
+    if (sc.giorni == null) return { k: "ok", txt: `${u} in casa` };
+    const k = sc.basso ? "buy" : sc.giorni < 6 && !t.fine ? "soon" : "ok";
+    return { k, txt: `${u} in casa · bastano per ${giorni(sc.giorni)}` };
+  }
+
+  scortePanel(t) {
+    if (!t.righe.length) return "";
+    const ord = { buy: 0, soon: 1, unk: 2, ok: 3 };
+    const rows = t.righe.map((r) => ({ r, ...this.scortaStato(t, r) })).sort((a, b) => ord[a.k] - ord[b.k]);
+    const buy = rows.filter((x) => x.k === "buy"), soon = rows.filter((x) => x.k === "soon"), unk = rows.filter((x) => x.k === "unk");
+    const names = (xs) => xs.map((x) => esc(x.r.nome)).join(", ");
+    let head;
+    if (buy.length) head = `<b>Da comprare:</b> ${names(buy)}`;
+    else if (soon.length) head = `<b>Da comprare presto:</b> ${names(soon)}`;
+    else if (unk.length) head = `Niente da comprare tra i farmaci controllati`;
+    else head = `Niente da comprare: le scorte bastano`;
+    const cls = buy.length ? "buy" : soon.length ? "soon" : "ok";
+    const lab = { buy: "Da comprare", soon: "In esaurimento", ok: "Basta", unk: "Da verificare" };
+    return `<details class="stock ${cls}"${buy.length || soon.length ? " open" : ""}><summary><span>${head}</span><span class="more">Scorte</span></summary>
+      <ul>${rows.map((x) => `<li><span class="pill ${x.k}">${lab[x.k]}</span><span><b>${esc(x.r.nome)}</b> ${esc(x.txt)}${x.fix ? `<br><small>${esc(x.fix)}</small>` : ""}</span></li>`).join("")}</ul>
+      ${t.fine ? "" : `<p class="hint">Indica la data di fine nel piano per sapere quanto comprare fino alla fine della terapia.</p>`}</details>`;
   }
 
   scortaHtml(t, r, sc) {
