@@ -6,7 +6,8 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // I nomi AIFA sono tutti in maiuscolo: per leggerli meglio "TACHIPIRINA" diventa "Tachipirina"
 // (le sigle di 2-3 lettere come EG o PEG restano in maiuscolo). Solo in visualizzazione.
 const maiusc = (x) => { const l = (x || "").replace(/[^A-Za-zÀ-ÿ]/g, ""); return l.length > 2 && l === l.toUpperCase(); };
-const bel = (x) => (maiusc(x) ? x.toLowerCase().replace(/[a-zà-ÿ]+/g, (w) => (w.length > 3 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase())) : x || "");
+const PICCOLE = new Set(["e", "ed", "o", "a", "ad", "al", "di", "da", "dal", "del", "dei", "in", "il", "la", "le", "lo", "con", "per", "su", "tra", "fra"]);
+const bel = (x) => (maiusc(x) ? x.toLowerCase().replace(/[a-zà-ÿ]+/g, (w, i) => (i > 0 && PICCOLE.has(w) ? w : w.length > 3 ? w[0].toUpperCase() + w.slice(1) : w.toUpperCase())) : x || "");
 const frase = (x) => { if (!maiusc(x)) return x || ""; const t = x.toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };
 
 
