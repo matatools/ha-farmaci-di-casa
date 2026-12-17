@@ -40,13 +40,14 @@ Serve un'integrazione **AI Task** che accetti immagini. Ad esempio aggiungi *Ope
 Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-card`; con `persona: person.nome` mostra solo le terapie di quella persona).
 - **Nuova terapia**: nome, persona, telefono che riceve i promemoria (app Companion), date di inizio e fine.
 - Per ogni farmaco: dose, quando (N volte al giorno, ogni N ore, orari fissi, al bisogno con intervallo minimo), massimo al giorno, nota, collegamento al farmaco di casa per **scalare le scorte** a ogni presa.
+- **Layout**: in alto cosa prendere adesso e cosa viene dopo; poi l'agenda di oggi e stanotte (prese fatte e da fare); poi i farmaci per tipologia, con il blocco del gruppo scritto una volta sola; in fondo scorte e storico.
 - **Scorte e da comprare**: in cima a ogni terapia un riquadro dice cosa comprare (rosso), cosa sta per finire (arancione), cosa basta e cosa va verificato (farmaco non collegato o pezzi per confezione non indicati). Con la data di fine indica quante unità mancano fino alla fine.
 - **Tipologia** (Antidolorifici, Lassativi, Integratori…): nella scheda i farmaci di una terapia sono raggruppati per tipologia; l'AI la compila quando legge il piano.
 - **Non insieme a (gruppo)**: i farmaci con lo stesso gruppo (es. `antidolorifici`) non si sovrappongono; dopo averne preso uno, gli altri restano bloccati finché non scade il suo intervallo.
 - **Incolla il piano**: l'AI trasforma il testo di una prescrizione in righe da controllare prima di salvare.
 - **Presa ora** registra data e ora; una presa in anticipo chiede conferma; storico modificabile e copiabile.
 - Sensore **Prossima dose** (`sensor.farmaci_di_casa_prossima_dose`): orario della prossima dose; negli attributi farmaco, dose, persona e l'elenco `da_prendere` delle dosi già dovute, utile per automazioni e riquadri.
-- **Ore notturne** (predefinite 23:00–07:30, modificabili per terapia): niente promemoria; una dose che cadrebbe di notte va prima di dormire (se manca una dose del giorno) o al risveglio. I blocchi tra farmaci dello stesso gruppo restano invariati.
+- **Ore notturne** (predefinite 23:00–07:30, modificabili per terapia): niente promemoria, ma nel piano la dose resta all'orario vero (es. "01:49 · stanotte"). Il promemoria arriva prima di dormire (se manca una dose del giorno e il farmaco non è in un gruppo) o al risveglio. I blocchi tra farmaci dello stesso gruppo restano invariati.
 - **Scorte**: per i farmaci collegati con i pezzi per confezione indicati, la scheda dice quante unità restano, per quanti giorni bastano e quante ne mancano fino alla fine della terapia; l'elenco è anche nell'attributo `scorte_basse` del sensore Prossima dose.
 - **Promemoria sul telefono** all'ora della dose, con i tasti **Presa** e **Tra 15 minuti** nella notifica, anche ad app chiusa.
 

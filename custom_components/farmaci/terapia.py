@@ -323,18 +323,20 @@ class Terapie:
                         lr = next(rr for _, rr in membri if rr["id"] == lk["riga"])
                         pick = lr["id"] if lr["avviso"] else next((rr["id"] for _, rr in membri if rr["avviso"]), None)
                     nxt = lk["until"] if lk and pick == r["id"] else None
-                # di notte niente dosi a orario calcolato: prima di dormire se manca una dose di oggi
-                # (e ne è passata almeno metà dell'intervallo), altrimenti al risveglio. Mai prima del blocco del gruppo.
+                # dose che cade di notte: l'orario resta quello vero (si vede nel piano), ma il promemoria
+                # arriva prima di dormire se manca una dose di oggi (e ne è passata almeno metà dell'intervallo),
+                # altrimenti al risveglio. Mai prima del blocco del gruppo.
                 if nxt and r["modo"] != "orari":
                     q = self.notte(t, nxt, now.tzinfo)
                     if q:
                         prima = q[0] - 30 * 60
+                        s["notte"] = True
                         if (r["modo"] == "volte" and not key and n_oggi < r["volte"] and last and st
                                 and prima - last >= st / 2 and prima > ts_now):
-                            nxt = prima
+                            s["promemoria"] = prima
+                            s["prima_di_dormire"] = True
                         else:
-                            nxt = q[1]
-                        s["notte"] = True
+                            s["promemoria"] = q[1]
                 if t["inizio"] and nxt and nxt < datetime.fromisoformat(t["inizio"]).replace(tzinfo=now.tzinfo).timestamp():
                     nxt = None
                 s["next"] = nxt
@@ -387,7 +389,8 @@ class Terapie:
             for r in t["righe"]:
                 s = stato.get(r["id"]) or {}
                 due = s.get("next")
-                if not r["avviso"] or not due or due > now or due < now - 12 * H:
+                quando = min(due, s["promemoria"]) if due and s.get("promemoria") else due
+                if not r["avviso"] or not due or quando > now or due < now - 12 * H:
                     continue
                 if r["modo"] != "orari" and self.notte(t, now, dt_util.get_default_time_zone()):
                     continue

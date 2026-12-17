@@ -13,6 +13,8 @@ const dayLabel = (ms) => new Date(ms).toLocaleDateString("it-IT", { weekday: "lo
 const dateLab = (iso) => (iso ? new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "");
 const when = (ms) => (isToday(ms) ? "oggi alle " : dayKey(ms) === dayKey(Date.now() - 864e5) ? "ieri alle " : isTomorrow(ms) ? "domani alle " : new Date(ms).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + hm(ms);
 const at = (ms) => (isToday(ms) ? "" : isTomorrow(ms) ? "domani " : new Date(ms).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " ") + hm(ms);
+// orario di stanotte senza "domani" davanti
+const atN = (ms) => (isTomorrow(ms) && new Date(ms).getHours() < 8 ? hm(ms) : at(ms));
 const dur = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
 const toLocalInput = (ms) => { const d = new Date(ms); return `${dayKey(ms)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const num = (n) => String(n).replace(".", ",");
@@ -49,8 +51,6 @@ ha-card{overflow:hidden}
 .head{background:var(--acc);color:#fff;padding:18px 16px;display:grid;gap:12px}
 .top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .top h1{margin:0;font-size:26px;font-weight:600;line-height:1.1;font-family:"Source Serif 4",Georgia,serif;flex:1}
-#next{background:rgba(0,0,0,.18);border-radius:10px;padding:10px 14px;font-size:17px;line-height:1.35}
-#next b{font-size:20px}#next small{display:block;font-size:14px;opacity:.9}#next:empty{display:none}
 button,.btn{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500}
 .head button{background:#fff;color:#121212;border-color:transparent;font-weight:600}
 .pri{background:var(--acc);border-color:var(--acc);color:#fff}
@@ -62,26 +62,36 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .th h2{grid-area:t;margin:0;font-size:22px;font-weight:700}.th .sub{grid-area:s}.th button{grid-area:b}
 .th button{min-height:36px;font-size:14px;padding:0 12px}
 .sub{font-size:14px;color:var(--secondary-text-color)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
-.med{border:2px solid var(--divider-color);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:5px;background:var(--card-background-color)}
-.med.al{background:var(--pk)}
-.med.due{border-color:var(--red)}
-.r1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-.cat{font-size:13px;font-weight:600;color:var(--secondary-text-color)}
-.med h3{margin:0;font-size:20px;font-weight:700;line-height:1.15}
-.pos{font-size:14px}
-.dots{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--secondary-text-color);flex-wrap:wrap}
-.dot{width:13px;height:13px;border-radius:50%;border:2px solid var(--acc)}.dot.on{background:var(--acc)}
-.st{font-size:14px;color:var(--secondary-text-color)}.st b{color:var(--primary-text-color)}
-.st.warn{color:var(--red);font-weight:600}.st.due{color:var(--red);font-weight:800}
-.go{margin-top:auto;min-height:46px;border:0;background:var(--primary-text-color);color:var(--card-background-color);font-weight:700;font-size:16px}
-.go.wait{background:none;color:var(--primary-text-color);border:2px dashed var(--divider-color)}
-.go.arm{background:var(--red);color:#fff;font-size:14px}
-.bell{min-height:32px;padding:0 10px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
-.bell[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
-.sc{font-size:13px;color:var(--secondary-text-color);border-top:1px dashed var(--divider-color);padding-top:6px;margin-top:2px}.sc b{color:var(--primary-text-color)}
-.lowbar{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--amb) 14%,transparent);color:var(--primary-text-color);font-size:14px}
-.sc.low{color:var(--amb);font-weight:600}.sc.low b{color:inherit}
+#next{background:rgba(0,0,0,.18);border-radius:12px;padding:12px 14px}#next:empty{display:none}
+#next .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;opacity:.85}
+#next .what{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
+#next .big{display:block;font-size:24px;line-height:1.15}#next .what span{display:block;font-size:15px;opacity:.92}
+#next .who{display:inline;font-size:14px;opacity:.85;margin-left:6px}
+#next .when{text-align:right;flex:none}#next .when b{font-size:24px;display:block}
+#next .now-go{background:#fff;color:var(--acc);border:0;font-weight:800;font-size:17px;min-height:50px;padding:0 20px;flex:none}
+#next .then{margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,.3);font-size:15px}
+.box{border:1px solid var(--divider-color);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.bh{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color);font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bh span{text-transform:none;letter-spacing:0;font-weight:400}
+.grp .bh{color:var(--acc)}
+.ag{list-style:none;margin:0;padding:0}
+.ag li{display:grid;grid-template-columns:52px 22px minmax(0,1fr);gap:6px;align-items:center;padding:6px 0;font-size:16px}
+.ag time{font-weight:700;font-variant-numeric:tabular-nums}
+.ag .m{width:18px;height:18px;border-radius:50%;border:2px solid var(--acc);display:grid;place-items:center;font-size:11px;color:#fff;font-weight:700}
+.ag .m.fatto{background:var(--acc)}.ag .m.ora{background:var(--red);border-color:var(--red)}
+.ag li.fatto{color:var(--secondary-text-color)}.ag li.fatto b{font-weight:500}
+.ag em{font-style:normal;color:var(--red);font-weight:700;font-size:14px}.ag small{color:var(--secondary-text-color)}.ag .nt{font-style:italic}
+.lock{background:color-mix(in srgb,var(--amb) 14%,transparent);border-radius:10px;padding:9px 12px;font-size:15px;margin:2px 0 6px}
+.rw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--divider-color)}
+.bh+.rw,.lock+.rw{border-top:0}
+.rn{font-size:18px;font-weight:700;line-height:1.2}
+.rd{font-size:14px;color:var(--secondary-text-color)}
+.rs{font-size:14px}.rs .due{color:var(--red);font-weight:700}.rs .warn{color:var(--amb);font-weight:600}
+.dots{display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px}.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--acc)}.dots i.on{background:var(--acc)}
+.tk{grid-row:1 / span 3;grid-column:2;border:0;min-width:96px;min-height:48px;padding:6px 10px;font-weight:800;background:var(--primary-text-color);color:var(--card-background-color);line-height:1.2}
+.tk.red{background:var(--red);color:#fff}
+.tk.off{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent);color:var(--secondary-text-color);font-weight:600;font-size:13px}
+.tk.arm{background:var(--red);color:#fff;font-size:13px}
 .stock{margin:0 0 14px;border-radius:12px;padding:0 12px;border:2px solid var(--divider-color)}
 .stock.buy{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,transparent)}.stock.soon{border-color:var(--amb);background:color-mix(in srgb,var(--amb) 10%,transparent)}
 .stock>summary{min-height:48px;font-size:15px;font-weight:400;gap:10px;justify-content:space-between}.stock>summary .more{font-size:13px;color:var(--secondary-text-color);text-decoration:underline;flex:none}
@@ -90,8 +100,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pill{display:inline-block;text-align:center;border-radius:20px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .pill.buy{background:var(--red);color:#fff}.pill.soon{background:var(--amb);color:#fff}.pill.ok{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.pill.unk{border:1px solid var(--divider-color);color:var(--secondary-text-color)}
 .stock details,.stock{margin-top:0}
-.tg{margin-bottom:14px}.tg:last-child{margin-bottom:0}
-.cath{margin:4px 0 8px;font-size:15px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--acc)}.cath span{font-weight:400;text-transform:none;letter-spacing:0;color:var(--secondary-text-color);font-size:13px}
 .empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
 details{margin-top:20px}summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center}
 .day{margin:14px 0 4px;font-weight:700;text-transform:capitalize}.day span{font-weight:400;color:var(--secondary-text-color);font-size:14px;text-transform:none}
@@ -222,25 +230,18 @@ class FarmaciTerapiaCard extends HTMLElement {
   render() {
     const $ = (i) => this.$(i);
     if (!$("list")) return;
-    const now = Date.now(), att = this.visibili().filter((t) => this.inCorso(t)), multi = new Set(this.visibili().map((t) => t.persona)).size > 1 && !(this._config || {}).persona;
-    // prossima scadenza in alto
-    const due = [];
-    for (const t of att) for (const r of t.righe) { const n = this.st(r).next; if (r.avviso && n) due.push({ t, r, d: n * 1000 }); }
-    due.sort((a, b) => a.d - b.d);
-    const late = due.filter((x) => x.d <= now), who = (x) => (multi ? ` (${esc(this.persona(x.t.persona))})` : "");
-    if (!att.length) $("next").innerHTML = "";
-    else if (late.length) $("next").innerHTML = `Da prendere ora: <b>${late.map((x) => esc(x.r.nome) + who(x)).join(", ")}</b>` + (due[late.length] ? `<small>Poi: ${esc(due[late.length].r.nome)} ${isToday(due[late.length].d) ? "alle " : ""}${at(due[late.length].d)}</small>` : "");
-    else if (due.length) $("next").innerHTML = `Prossima: <b>${esc(due[0].r.nome)}</b>${who(due[0])} ${isToday(due[0].d) ? "alle" : ""} <b>${at(due[0].d)}</b><small>tra ${dur(due[0].d - now)}${due[0].r.dose ? " · " + esc(due[0].r.dose) : ""}</small>`;
-    else $("next").innerHTML = "Nessuna dose in programma<small>Gli orari compaiono dopo la prima presa dei farmaci con il promemoria attivo.</small>";
-
+    const now = Date.now(), att = this.visibili().filter((t) => this.inCorso(t));
+    this.multi = new Set(this.visibili().map((t) => t.persona)).size > 1 && !(this._config || {}).persona;
+    $("next").innerHTML = att.length ? this.adessoHtml(att, now) : "";
     $("list").innerHTML = att.length ? att.map((t) => {
       const g = t.inizio ? Math.floor((new Date(today() + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const tot = t.inizio && t.fine ? Math.floor((new Date(t.fine + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
-      const sub = [multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
-      return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>
+      const sub = [this.multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
+      return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
-        ${this.scortePanel(t)}
-        ${this.gruppiHtml(t)}</section>`;
+        ${this.oggiHtml(t, now)}
+        ${this.gruppiHtml(t, now)}
+        ${this.scortePanel(t)}</section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
     // terapie concluse o sospese
@@ -249,40 +250,83 @@ class FarmaciTerapiaCard extends HTMLElement {
     this.renderHist();
   }
 
-  gruppiHtml(t) {
+  // prossime dosi regolari di tutte le terapie in corso, in ordine di orario
+  prossime(att) {
+    const out = [];
+    for (const t of att) for (const r of t.righe) { const s = this.st(r), n = s.prima_di_dormire ? Math.min(s.next, s.promemoria) : s.next; if (r.modo !== "bisogno" && n) out.push({ t, r, d: n * 1000, notte: s.notte && !s.prima_di_dormire, pd: s.prima_di_dormire }); }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  // riquadro in alto: cosa prendere adesso, o la prossima dose; poi le due successive
+  adessoHtml(att, now) {
+    const due = this.prossime(att), who = (x) => (this.multi ? ` <span class="who">${esc(this.persona(x.t.persona))}</span>` : "");
+    const late = due.filter((x) => x.d <= now), rest = due.filter((x) => x.d > now);
+    const poi = (xs) => xs.slice(0, 2).map((x) => `<b>${esc(x.r.nome)}</b>${who(x)} ${x.notte ? "stanotte alle " : isToday(x.d) ? "alle " : ""}<b>${x.notte ? hm(x.d) : at(x.d)}</b>${x.pd ? " (prima di dormire)" : ""}`).join(" · ");
+    if (late.length) {
+      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
+        ${rest.length ? `<div class="then">Poi: ${poi(rest)}</div>` : ""}`;
+    }
+    if (rest.length) {
+      const x = rest[0];
+      return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${who(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
+        ${rest.length > 1 ? `<div class="then">Poi: ${poi(rest.slice(1))}</div>` : ""}`;
+    }
+    return `<div class="lab">Prossima dose</div><div class="what"><div><span>Nessuna dose in programma. Gli orari partono dalla prima presa di ogni farmaco.</span></div></div>`;
+  }
+
+  // agenda di oggi: prese fatte e dosi ancora previste
+  oggiHtml(t, now) {
+    const k = today(), rn = {}; for (const r of t.righe) rn[r.id] = r;
+    const ev = this.d.prese.filter((p) => p.ter === t.id && dayKey(p.ts * 1000) === k).map((p) => ({ d: p.ts * 1000, nome: rn[p.riga]?.nome || "?", dose: p.dose, k: "fatto" }));
+    for (const r of t.righe) {
+      const s = this.st(r), n = s.prima_di_dormire ? Math.min(s.next, s.promemoria) : s.next;
+      if (r.modo !== "bisogno" && n && (n * 1000 <= now || isToday(n * 1000) || s.notte))
+        ev.push({ d: n * 1000, nome: r.nome, dose: r.dose, k: n * 1000 <= now ? "ora" : "poi", nota: s.prima_di_dormire ? "prima di dormire" : s.notte && !isToday(n * 1000) ? "stanotte · senza promemoria" : s.notte ? "di notte · senza promemoria" : "" });
+    }
+    if (!ev.length) return "";
+    ev.sort((a, b) => a.d - b.d);
+    return `<div class="box"><h3 class="bh">Oggi e stanotte</h3><ul class="ag">${ev.map((e) => `<li class="${e.k}"><time>${e.k === "ora" ? (isToday(e.d) ? hm(e.d) : "ora") : hm(e.d)}</time><span class="m ${e.k}" aria-hidden="true">${e.k === "fatto" ? "✓" : ""}</span><span><b>${esc(e.nome)}</b>${e.k === "ora" ? ' <em>da prendere</em>' : e.nota ? ` <small class="nt">${esc(e.nota)}</small>` : e.dose ? ` <small>${esc(e.dose)}</small>` : ""}<span class="vh">${e.k === "fatto" ? " preso" : e.k === "poi" ? " da prendere" : ""}</span></span></li>`).join("")}</ul></div>`;
+  }
+
+  gruppiHtml(t, now) {
     if (!t.righe.length) return '<div class="empty">Nessun farmaco nel piano.</div>';
     const ordine = [], per = {};
     for (const r of t.righe) { const k = tipo(r); if (!per[k]) { per[k] = []; ordine.push(k); } per[k].push(r); }
     // prima le tipologie con dosi regolari, poi quelle solo al bisogno
     const regolare = (k) => per[k].some((r) => r.modo !== "bisogno");
     ordine.sort((a, b) => regolare(b) - regolare(a));
-    const solo = ordine.length === 1 && ordine[0] === "Altri farmaci";
     return ordine.map((k) => {
       const rr = per[k], g = rr[0].gruppo && rr.length > 1 && rr.every((r) => r.gruppo === rr[0].gruppo) ? rr[0].gruppo : "";
-      const nota = g ? "non insieme, uno alla volta" : "";
-      return `<div class="tg">${solo ? "" : `<h3 class="cath">${esc(k)} <span>${rr.length}${nota ? " · " + esc(nota) : ""}</span></h3>`}
-        <div class="grid">${rr.map((r) => this.card(t, r)).join("")}</div></div>`;
+      // blocco del gruppo: scritto una volta sola in cima
+      let lock = "";
+      if (g) {
+        const b = rr.map((r) => this.st(r).blocco).filter((x) => x && x.until * 1000 > now).sort((a, b2) => b2.until - a.until)[0];
+        if (b) lock = `<div class="lock">Ultimo: <b>${esc(b.nome)} ${esc(when(b.ts * 1000))}</b>.<br>Il prossimo ${esc(/i$/.test(k) ? k.toLowerCase().replace(/i$/, "o") : "farmaco del gruppo")} <b>dalle ${isTomorrow(b.until * 1000) && new Date(b.until * 1000).getHours() < 8 ? hm(b.until * 1000) + "</b> di stanotte" : at(b.until * 1000) + "</b>"}.</div>`;
+      }
+      return `<div class="box grp"><h3 class="bh">${esc(k)}${g ? " <span>uno alla volta</span>" : ""}</h3>${lock}
+        ${rr.map((r) => this.riga(t, r, now, !!lock)).join("")}</div>`;
     }).join("");
   }
 
-  card(t, r) {
-    const s = this.st(r), now = Date.now(), last = s.ultima ? s.ultima * 1000 : null, nxt = s.next ? s.next * 1000 : null, ear = s.earliest ? s.earliest * 1000 : null;
-    let st = last ? `Ultima: <b>${esc(when(last))}</b>` : "Nessuna presa registrata", cls = "";
-    if (s.blocco && s.blocco.until * 1000 > now) { st += `<br>Bloccato fino a <b>${at(s.blocco.until * 1000)}</b>: hai preso ${esc(s.blocco.nome)} ${esc(when(s.blocco.ts * 1000))}`; cls = "warn"; }
-    else if (s.max) { st += "<br>Raggiunto il massimo di oggi"; cls = "warn"; }
-    else if (nxt && nxt > now) { st += `<br>Prossima ${s.notte ? "alle" : r.modo === "ogni" || r.gruppo ? "dalle" : "verso le"} <b>${at(nxt)}</b> (tra ${dur(nxt - now)})${s.notte ? " · spostata per la notte" : ""}`; }
-    else if (nxt && r.avviso) { st += "<br>È ora della prossima presa"; cls = "due"; }
-    else if (ear && ear > now) { st += `<br>Non prima delle <b>${at(ear)}</b>`; cls = "warn"; }
-    else if (last) st += "<br>Si può prendere ora";
+  riga(t, r, now, gruppoBloccato) {
+    const s = this.st(r), last = s.ultima ? s.ultima * 1000 : null, nxt = s.next ? s.next * 1000 : null, ear = s.earliest ? s.earliest * 1000 : null;
     const n = s.oggi || 0, tot = r.modo === "volte" ? r.volte : r.modo === "orari" ? r.orari.length : 0;
-    const dots = tot ? `<div class="dots">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<span class="dot${i < n ? " on" : ""}"></span>`).join("")}<span>oggi ${n} di ${tot}</span></div>` : `<div class="dots"><span>oggi ${n} ${n === 1 ? "presa" : "prese"}</span></div>`;
+    const dots = tot ? `<span class="dots" aria-hidden="true">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<i${i < n ? ' class="on"' : ""}></i>`).join("")}</span>oggi ${n} di ${tot}` : `oggi ${n ? n + (n === 1 ? " presa" : " prese") : "nessuna"}`;
+    let st = "", cls = "";
+    const bloccato = s.blocco && s.blocco.until * 1000 > now;
+    if (bloccato && !gruppoBloccato) { st = `bloccato fino alle ${at(s.blocco.until * 1000)}`; cls = "warn"; }
+    else if (s.max) { st = "massimo di oggi raggiunto"; cls = "warn"; }
+    else if (nxt && nxt <= now) { st = "da prendere ora"; cls = "due"; }
+    else if (nxt && !bloccato && s.notte) st = `prossima alle ${hm(nxt)}${isToday(nxt) ? "" : " (stanotte)"} · ${s.prima_di_dormire ? "o prima di dormire, dalle " + hm(s.promemoria * 1000) : "promemoria " + when(s.promemoria * 1000)}`;
+    else if (nxt && !bloccato) st = `prossima ${r.modo !== "ogni" ? "alle" : "dalle"} ${at(nxt)}`;
+    else if (ear && ear > now && !bloccato) { st = `non prima delle ${at(ear)}`; cls = "warn"; }
+    if (last && !isToday(last) && !st) st = `ultima ${when(last)}`;
     const wait = ear && ear > now;
-    const btn = wait ? `<button type="button" class="go wait" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">Non ancora · ${isToday(ear) ? "dalle " : ""}${at(ear)}</button>` : `<button type="button" class="go" data-take="${esc(t.id)}|${esc(r.id)}">Presa ora</button>`;
-    const scorta = this.scortaHtml(t, r, s.scorta);
-    return `<article class="med${r.gruppo ? " al" : ""}${cls === "due" ? " due" : ""}">
-      <div class="r1"><div class="cat">${esc(r.nota || (r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
-      <h3>${esc(r.nome)}</h3><div class="pos">${esc(posologia(r))}</div>${dots}
-      <div class="st ${cls}">${st}</div>${scorta}${btn}</article>`;
+    const btn = wait ? `<button type="button" class="tk off" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">dalle<br>${atN(ear)}</button>`
+      : `<button type="button" class="tk${cls === "due" ? " red" : ""}" data-take="${esc(t.id)}|${esc(r.id)}">Presa</button>`;
+    return `<div class="rw${cls === "due" ? " due" : ""}"><div class="rn">${esc(r.nome)}</div>${btn}
+      <div class="rd">${esc(posologia(r))}${r.nota ? ` · ${esc(r.nota)}` : ""}</div>
+      <div class="rs">${dots}${st ? ` · <span class="${cls}">${esc(st)}</span>` : ""}</div></div>`;
   }
 
   // stato delle scorte di un farmaco del piano: buy (da comprare), soon (in esaurimento), ok, unk (non si sa)
@@ -312,21 +356,9 @@ class FarmaciTerapiaCard extends HTMLElement {
     else head = `Niente da comprare: le scorte bastano`;
     const cls = buy.length ? "buy" : soon.length ? "soon" : "ok";
     const lab = { buy: "Da comprare", soon: "In esaurimento", ok: "Basta", unk: "Da verificare" };
-    return `<details class="stock ${cls}"${buy.length || soon.length ? " open" : ""}><summary><span>${head}</span><span class="more">Scorte</span></summary>
+    return `<details class="stock ${cls}"${buy.length ? " open" : ""}><summary><span>${head}</span><span class="more">Scorte</span></summary>
       <ul>${rows.map((x) => `<li><span class="pill ${x.k}">${lab[x.k]}</span><span><b>${esc(x.r.nome)}</b> ${esc(x.txt)}${x.fix ? `<br><small>${esc(x.fix)}</small>` : ""}</span></li>`).join("")}</ul>
       ${t.fine ? "" : `<p class="hint">Indica la data di fine nel piano per sapere quanto comprare fino alla fine della terapia.</p>`}</details>`;
-  }
-
-  scortaHtml(t, r, sc) {
-    if (!r.item_id) return r.modo === "bisogno" ? "" : `<div class="sc">Scorte: collega il farmaco di casa nel piano per sapere se basta</div>`;
-    if (!sc) return "";
-    if (sc.unita === null) return `<div class="sc">Scorte: indica i pezzi per confezione di ${esc(r.nome)} tra i farmaci di casa</div>`;
-    const u = `${num(sc.unita)} ${esc(sc.nome_unita)}`;
-    let txt = `In casa: <b>${u}</b>`;
-    if (sc.unita <= 0) txt = `<b>Finito</b>: da ricomprare`;
-    else if (sc.giorni != null) txt += ` · bastano per <b>${sc.giorni < 1 ? "meno di un giorno" : Math.floor(sc.giorni) + (Math.floor(sc.giorni) === 1 ? " giorno" : " giorni")}</b>`;
-    if (sc.mancano) txt += `<br>Fino al ${dateLab(t.fine)} ne mancano ${num(sc.mancano)}`;
-    return `<div class="sc${sc.basso ? " low" : ""}">${txt}</div>`;
   }
 
   renderHist() {
@@ -356,7 +388,7 @@ class FarmaciTerapiaCard extends HTMLElement {
       const righe = t.righe.map((r) => (r.id === rid ? { ...r, avviso: !r.avviso } : r));
       return this.ws({ type: "farmaci/terapie/save", terapia: { ...t, righe } });
     }
-    if (b.dataset.wait && !b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "In anticipo: tocca di nuovo per registrare comunque"; return; }
+    if (b.dataset.wait && !b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "In anticipo: tocca ancora"; return; }
     b.disabled = true;
     try {
       const p = await this.ws({ type: "farmaci/terapie/presa", terapia_id: tid, riga_id: rid });
