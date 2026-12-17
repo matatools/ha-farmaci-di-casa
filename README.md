@@ -29,6 +29,9 @@ I dati restano nella tua installazione (`.storage/farmaci.items`) e tutti i tele
 ## Per leggere la scadenza dalla foto
 Serve un'integrazione **AI Task** che accetti immagini. Ad esempio aggiungi *OpenAI Conversation*, *Google Generative AI* o *Anthropic*, poi in **Impostazioni → Sistema → Generale → AI Task** scegli quella entità come predefinita. La scheda la trova da sola (in fondo alla scheda c'è scritto quale usa). Senza AI il pulsante non compare e la scadenza si scrive a mano.
 
+## Vista a tabella
+L'elenco è mostrato come **tabella** (Farmaco, Scadenza, Quantità, A cosa serve, azioni): tocca l'intestazione di una colonna per ordinare, di nuovo per invertire. Con il selettore **Tabella / Schede** torni alla vista a schede (la scelta resta memorizzata sul dispositivo). Sui telefoni la tabella si dispone a righe impilate. Per fissare la vista: `vista: schede` nella configurazione della scheda.
+
 ## Quantità e farmaci aperti
 - **Preso**: ogni volta che prendi una dose premi *Preso* sulla scheda del farmaco. Scala i pezzi rimasti (compresse, supposte, ml…) e, quando inizi una confezione nuova, segna la data di apertura. Subito dopo puoi premere *Annulla*.
 - I **pezzi per confezione** sono ricavati dalla descrizione AIFA (es. "16 COMPRESSE", "FLACONE 10 ML"); nel modulo puoi correggerli insieme a unità, dose e pezzi rimasti. Cambiando il numero di confezioni i pezzi rimasti si aggiornano.

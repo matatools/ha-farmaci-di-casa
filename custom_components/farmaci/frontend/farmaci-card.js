@@ -86,10 +86,10 @@ function parsePack(conf) {
 }
 
 const LEAFLET = (ditta, aic) => `https://api.aifa.gov.it/aifa-bdf-eif-be/1.0.0/organizzazione/${ditta}/farmaci/${aic.slice(0, 6)}/stampati?ts=FI`;
-function leaflet(it) {
+function leaflet(it, short) {
   const aic = String(it.aic || ""), d = String(it.ditta || "");
   if (!/^\d{9}$/.test(aic) || !/^\d+$/.test(d)) return "";
-  return `<a href="${LEAFLET(d, aic)}" data-leaf="/api/farmaci/foglietto/${encodeURIComponent(d)}/${aic.slice(0, 6)}" target="_blank" rel="noopener">Foglietto illustrativo (AIFA): a cosa serve</a>`;
+  return `<a href="${LEAFLET(d, aic)}" data-leaf="/api/farmaci/foglietto/${encodeURIComponent(d)}/${aic.slice(0, 6)}" target="_blank" rel="noopener">${short ? "Foglietto illustrativo" : "Foglietto illustrativo (AIFA): a cosa serve"}</a>`;
 }
 
 let zxingP = null;
@@ -206,6 +206,32 @@ dialog.scan[open]{display:flex;flex-direction:column}
 .qt{font-size:14px;display:grid;gap:4px}.lv{height:6px;border-radius:3px;background:var(--divider-color);overflow:hidden}.lv i{display:block;height:100%;background:var(--acc);border-radius:3px}
 .ap{font-size:14px;color:var(--secondary-text-color)}
 .ops .take{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.seg{display:inline-flex;border:1px solid var(--divider-color);border-radius:20px;overflow:hidden;margin-left:auto}
+.seg .vw{border:0;border-radius:0;min-height:40px;font-size:14px;padding:0 14px;background:transparent}
+.seg .vw[aria-pressed=true]{background:var(--acc);color:#fff}
+.wrap{container-type:inline-size}
+.list.tbl{display:block}
+.tw{overflow-x:auto}
+.tb{width:100%;border-collapse:separate;border-spacing:0;font-size:14px}
+.tb th{text-align:left;font-weight:600;color:var(--secondary-text-color);border-bottom:2px solid var(--divider-color);padding:6px 8px;white-space:nowrap}
+.tb .sorth{border:0;background:none;padding:0;min-height:32px;font:inherit;color:inherit;font-weight:600;cursor:pointer}
+.tb td{padding:8px 8px;border-bottom:1px solid var(--divider-color);vertical-align:top}
+.tb tr.x td{background:var(--redBg)}.tb tr.s td{background:var(--ambBg)}.tb tr.f td{opacity:.65}
+.tb tr.x td:first-child{box-shadow:inset 4px 0 0 var(--red)}.tb tr.s td:first-child{box-shadow:inset 4px 0 0 var(--amb)}
+.tb .nm{font-size:17px}.tb .sub{font-size:13px}.tb .pill{display:inline-block;margin:0}
+.tb .c-sc{white-space:nowrap}.tb .c-qt{min-width:110px}
+.tb .c-op .ops{flex-direction:column;align-items:stretch;gap:6px}.tb .c-op .ops{margin:0;flex-wrap:nowrap;justify-content:flex-end}.tb .c-op .ops button{min-height:34px;padding:0 10px;font-size:13px}.tb .c-op{width:1%;padding-right:2px}
+.tb a{color:var(--acc);font-size:13px;font-weight:500;text-underline-offset:3px}
+@container (max-width:540px){
+ .tb thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+ .tb,.tb tbody,.tb tr,.tb td{display:block;width:100%}
+ .tb tr{border:2px solid var(--divider-color);border-radius:12px;margin-bottom:10px;overflow:hidden}
+ .tb tr.x{border-color:var(--red)}.tb tr.s{border-color:color-mix(in srgb,var(--amb) 45%,transparent)}
+ .tb td{border:0;padding:4px 12px}.tb td:first-child{padding-top:10px;box-shadow:none!important}.tb td:last-child{padding-bottom:10px}
+ .tb td[data-l]:empty{display:none}
+ .tb td.c-op{width:100%}
+ .tb .c-op .ops{flex-direction:row;justify-content:flex-start;flex-wrap:wrap;margin-top:4px}
+}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 `;
@@ -235,6 +261,9 @@ const HTML = `
    <button type="button" class="chip" data-f="all" aria-pressed="true">Tutti</button>
    <button type="button" class="chip" data-f="x" aria-pressed="false">Scaduti</button>
    <button type="button" class="chip" data-f="s" aria-pressed="false">In scadenza</button>
+  </div>
+  <div class="seg" role="group" aria-label="Vista">
+   <button type="button" class="vw" data-v="tabella" aria-pressed="true">Tabella</button><button type="button" class="vw" data-v="schede" aria-pressed="false">Schede</button>
   </div>
  </div>
  <div class="list" id="list"></div>
@@ -307,6 +336,7 @@ class FarmaciCard extends HTMLElement {
     super();
     this.items = [];
     this.filter = "all";
+    this.sortBy = "scad"; this.sortDir = 1;
     this.editId = null;
     this.aiEntity = null;
   }
@@ -356,7 +386,18 @@ class FarmaciCard extends HTMLElement {
       this.shadowRoot.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", c === b));
       this.render();
     }));
+    // vista: tabella (predefinita) o schede; si ricorda la scelta su questo dispositivo
+    this.view = (this._config || {}).vista || localStorage.getItem("farmaci-vista") || "tabella";
+    const setView = (v) => {
+      this.view = v; localStorage.setItem("farmaci-vista", v);
+      this.shadowRoot.querySelectorAll(".vw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+      this.render();
+    };
+    this.shadowRoot.querySelectorAll(".vw").forEach((b) => (b.onclick = () => setView(b.dataset.v)));
+    this.shadowRoot.querySelectorAll(".vw").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === this.view));
     $("list").onclick = (e) => {
+      const so = e.target.closest("[data-sort]");
+      if (so) { const k = so.dataset.sort; this.sortDir = this.sortBy === k ? -this.sortDir : 1; this.sortBy = k; this.render(); return; }
       const ed = e.target.closest("[data-e]"), dl = e.target.closest("[data-d]"), tk = e.target.closest("[data-t]");
       if (tk) this.take(tk.dataset.t);
       if (ed) this.openForm(ed.dataset.e);
@@ -761,8 +802,14 @@ class FarmaciCard extends HTMLElement {
     const $ = (i) => this.$(i);
     if (!$("list")) return;
     const q = $("q").value.trim().toLowerCase();
+    const byName = (a, b) => String(a.nome).localeCompare(String(b.nome), "it", { sensitivity: "base" });
+    const cmp = {
+      scad: (a, b) => (effExp(a).d || 9e15) - (effExp(b).d || 9e15) || byName(a, b),
+      nome: (a, b) => byName(a, b) || (effExp(a).d || 9e15) - (effExp(b).d || 9e15),
+      qta: (a, b) => (a.pezzi ? rimasti(a) / a.pezzi : a.qta || 1) - (b.pezzi ? rimasti(b) / b.pezzi : b.qta || 1) || byName(a, b),
+    }[this.sortBy] || ((a, b) => 0);
     const st = [...this.items]
-      .sort((a, b) => finished(a) - finished(b) || (effExp(a).d || 9e15) - (effExp(b).d || 9e15) || String(a.nome).localeCompare(String(b.nome)))
+      .sort((a, b) => finished(a) - finished(b) || this.sortDir * cmp(a, b))
       .map((it) => [it, status(it)]);
     $("nTot").textContent = this.items.length;
     $("nExp").textContent = st.filter((x) => x[1][0] === "x").length;
@@ -770,6 +817,8 @@ class FarmaciCard extends HTMLElement {
     const vis = st.filter(([it, s]) => (this.filter === "all" || s[0] === this.filter) && (!q || [it.nome, it.pa, it.uso, it.conf].join(" ").toLowerCase().includes(q)));
     if (!this.items.length) { $("list").innerHTML = '<div class="empty">Nessun farmaco ancora. Premi Scansiona e inquadra il codice a barre di una confezione.</div>'; return; }
     if (!vis.length) { $("list").innerHTML = '<div class="empty">Nessun farmaco corrisponde.</div>'; return; }
+    $("list").classList.toggle("tbl", this.view !== "schede");
+    if (this.view !== "schede") { $("list").innerHTML = this.tableHtml(vis); this.signLeaflets(); return; }
     $("list").innerHTML = vis.map(([it, s]) => `<article class="card ${s[0]}">
       <div class="r1"><div class="nm">${esc(it.nome)}</div><span class="pill">${esc(s[1])}</span></div>
       ${it.conf ? `<div class="sub">${esc(it.conf)}</div>` : ""}${it.pa ? `<div class="sub">${esc(it.pa)}</div>` : ""}
@@ -780,6 +829,24 @@ class FarmaciCard extends HTMLElement {
       <div class="ops">${(it.pezzi || parsePack(it.conf)) && !finished(it) ? `<button type="button" class="take" data-t="${esc(it.id)}">Preso</button>` : ""}<button type="button" data-e="${esc(it.id)}">Modifica</button><button type="button" class="dang" data-d="${esc(it.id)}">Elimina</button></div>
     </article>`).join("");
     this.signLeaflets();
+  }
+
+  tableHtml(vis) {
+    const th = (k, t) => {
+      const on = this.sortBy === k, arrow = on ? (this.sortDir > 0 ? " ▲" : " ▼") : "";
+      return `<th scope="col" aria-sort="${on ? (this.sortDir > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="sorth" data-sort="${k}">${t}${arrow}</button></th>`;
+    };
+    const rows = vis.map(([it, s]) => {
+      const take = (it.pezzi || parsePack(it.conf)) && !finished(it);
+      return `<tr class="${s[0]}">
+        <td class="c-nm"><div class="nm">${esc(it.nome)}</div>${it.conf ? `<div class="sub">${esc(it.conf)}</div>` : ""}${it.pa ? `<div class="sub pa">${esc(it.pa)}</div>` : ""}</td>
+        <td class="c-sc" data-l="Scadenza"><span class="pill">${esc(s[1])}</span></td>
+        <td class="c-qt" data-l="Quantità">${this.qtyHtml(it) || `<span class="sub">${esc(it.qta || 1)} ${(it.qta || 1) > 1 ? "confezioni" : "confezione"}</span>`}</td>
+        <td class="c-us" data-l="A cosa serve">${it.uso ? `<div class="uz">${esc(it.uso)}</div>` : ""}${it.note ? `<div class="sub">${esc(it.note)}</div>` : ""}${leaflet(it, true)}</td>
+        <td class="c-op"><div class="ops">${take ? `<button type="button" class="take" data-t="${esc(it.id)}">Preso</button>` : ""}<button type="button" data-e="${esc(it.id)}">Modifica</button><button type="button" class="dang" data-d="${esc(it.id)}" aria-label="Elimina ${esc(it.nome)}">Elimina</button></div></td>
+      </tr>`;
+    }).join("");
+    return `<div class="tw"><table class="tb"><thead><tr>${th("nome", "Farmaco")}${th("scad", "Scadenza")}${th("qta", "Quantità")}<th scope="col">A cosa serve</th><th scope="col"><span class="vh">Azioni</span></th></tr></thead><tbody>${rows}</tbody></table></div>`;
   }
 
   qtyHtml(it) {
