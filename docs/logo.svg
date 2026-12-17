@@ -18,6 +18,7 @@
       <rect x="-66" y="-22" width="44" height="10" rx="5" fill="#fff" opacity=".45"/>
     </g>
   </g>
-  <text x="340" y="168" font-family="Georgia, 'Source Serif 4', serif" font-size="104" font-weight="700" fill="#0b3d2a">Farmaci di casa</text>
-  <text x="344" y="232" font-family="Helvetica, Arial, sans-serif" font-size="38" fill="#4b5551">Medicinali, scadenze e terapie in Home Assistant</text>
+  <text x="340" y="122" font-family="Georgia, 'Source Serif 4', serif" font-size="96" font-weight="700" fill="#0b3d2a">Farmaci di casa</text>
+  <text x="342" y="204" font-family="Georgia, 'Source Serif 4', serif" font-size="72" font-weight="700" fill="#00875a">e terapie</text>
+  <text x="346" y="266" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#4b5551">Medicinali, scadenze e terapie in Home Assistant</text>
 </svg>

@@ -488,5 +488,5 @@ defineCard(); window.addEventListener("load", defineCard);
 for (let i = 1; i <= 30; i++) setTimeout(defineCard, i * 500);
 window.customCards = window.customCards || [];
 if (!window.customCards.some((c) => c.type === "farmaci-terapia-card"))
-  window.customCards.push({ type: "farmaci-terapia-card", name: "Terapia (Farmaci di casa)", description: "Piano terapeutico: terapia di oggi, Presa ora, promemoria sul telefono, storico.", preview: false });
+  window.customCards.push({ type: "farmaci-terapia-card", name: "Terapia (Farmaci di casa e terapie)", description: "Piano terapeutico: terapia di oggi, Presa ora, promemoria sul telefono, storico.", preview: false });
 })();

@@ -1,4 +1,4 @@
-"""Farmaci di casa: elenco dei farmaci in casa con scadenze, per Home Assistant."""
+"""Farmaci di casa e terapie: farmaci in casa con scadenze e piani terapeutici, per Home Assistant."""
 
 from __future__ import annotations
 

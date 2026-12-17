@@ -2,18 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "title": "Farmaci di casa",
-        "description": "Aggiunge la scheda \"Farmaci di casa\" per le dashboard, i sensori delle scadenze e un calendario. Al primo avvio scarica l'elenco ufficiale AIFA dei medicinali (circa 37 MB), poi lo aggiorna ogni mese."
+        "title": "Farmaci di casa e terapie",
+        "description": "Aggiunge le schede \"Farmaci di casa\" e \"Terapia\" per le dashboard, i sensori delle scadenze e un calendario. Al primo avvio scarica l'elenco ufficiale AIFA dei medicinali (circa 37 MB), poi lo aggiorna ogni mese."
       }
     },
     "abort": {
-      "single_instance_allowed": "Farmaci di casa è già configurato."
+      "single_instance_allowed": "Farmaci di casa e terapie è già configurato."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Farmaci di casa",
+        "title": "Farmaci di casa e terapie",
         "description": "Scegli quale AI usare per leggere le confezioni, suggerire a cosa serve un farmaco e rispondere a \"Hai un dubbio?\". Se la lasci vuota viene usata l'AI predefinita di Home Assistant (Impostazioni → Sistema → Generale → AI Task).",
         "data": {
           "ai_entity": "AI da usare"

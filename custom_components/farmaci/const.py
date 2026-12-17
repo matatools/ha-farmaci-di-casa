@@ -1,4 +1,4 @@
-"""Costanti dell'integrazione Farmaci di casa."""
+"""Costanti dell'integrazione Farmaci di casa e terapie."""
 
 DOMAIN = "farmaci"
 STORAGE_KEY = "farmaci.items"

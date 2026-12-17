@@ -2,18 +2,18 @@
   "config": {
     "step": {
       "user": {
-        "title": "Home medicines",
-        "description": "Adds the Farmaci panel to the sidebar, expiry sensors and a calendar. On first start it downloads the official AIFA list of medicines (about 37 MB) and refreshes it monthly."
+        "title": "Home medicines and therapies",
+        "description": "Adds the \"Farmaci di casa\" and \"Terapia\" dashboard cards, expiry sensors and a calendar. On first start it downloads the official AIFA list of medicines (about 37 MB) and refreshes it monthly."
       }
     },
     "abort": {
-      "single_instance_allowed": "Home medicines is already set up."
+      "single_instance_allowed": "Home medicines and therapies is already set up."
     }
   },
   "options": {
     "step": {
       "init": {
-        "title": "Home medicines",
+        "title": "Home medicines and therapies",
         "description": "Choose which AI to use for reading packs, suggesting uses and answering questions. Leave empty to use Home Assistant's default AI Task entity.",
         "data": {
           "ai_entity": "AI to use"

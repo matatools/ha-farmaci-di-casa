@@ -1,13 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.png">
-    <img src="docs/logo.png" alt="Farmaci di casa" width="640">
+    <img src="docs/logo.png" alt="Farmaci di casa e terapie" width="640">
   </picture>
 </p>
 
-# Farmaci di casa per Home Assistant
+# Farmaci di casa e terapie per Home Assistant
 
-Elenco dei farmaci che hai in casa, con scadenze, dentro Home Assistant.
+Elenco dei farmaci che hai in casa, con scadenze, e piani terapeutici con promemoria, dentro Home Assistant.
 
 - **Scheda "Farmaci di casa"** da mettere in una sezione di qualsiasi dashboard: inquadri il codice a barre del bollino (o il DataMatrix) e il farmaco viene riconosciuto dall'elenco ufficiale AIFA.
 - **Senza codice a barre**: se nella foto non c'è un codice leggibile, l'AI legge dalla confezione nome, dosaggio, numero di pezzi e scadenza, e la scheda sceglie la confezione corrispondente nell'elenco AIFA.
@@ -23,14 +23,14 @@ I dati restano nella tua installazione (`.storage/farmaci.items`) e tutti i tele
 ### Manuale
 1. Copia la cartella `custom_components/farmaci` dentro la cartella `config/custom_components/` di Home Assistant (con l'add-on *File editor* o *Samba*, oppure via SSH). Se `custom_components` non esiste, creala.
 2. Riavvia Home Assistant.
-3. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → "Farmaci di casa"**.
+3. **Impostazioni → Dispositivi e servizi → Aggiungi integrazione → "Farmaci di casa e terapie"**.
 4. Apri la dashboard e la vista dove la vuoi (es. *Casa e servizi*) → **Modifica dashboard** → **Crea sezione** → titolo `FARMACI` → **Aggiungi scheda** → cerca **"Farmaci di casa"**. In YAML la scheda è semplicemente `type: custom:farmaci-card` (con `title: false` togli il titolo dalla fascia verde, con `title: Medicine` lo cambi). Per darle più spazio imposta la larghezza della sezione su 2 colonne.
 5. Al primo avvio l'integrazione scarica l'elenco AIFA (circa 37 MB, un paio di minuti): fino ad allora il riconoscimento dei codici non funziona.
 
 ### Con HACS (consigliata: aggiornamenti con un clic)
 1. In Home Assistant apri **HACS → ⋮ (in alto a destra) → Archivi digitali personalizzati**.
 2. Archivio: `https://github.com/matatools/ha-farmaci-di-casa`, Tipo: **Integrazione** → **Aggiungi**.
-3. Cerca **Farmaci di casa** in HACS → **Scarica**, poi riavvia Home Assistant.
+3. Cerca **Farmaci di casa e terapie** nel Marketplace (o in HACS) → **Scarica**, poi riavvia Home Assistant.
 4. Le nuove versioni compaiono in **Impostazioni → Aggiornamenti**.
 
 ## Per leggere la scadenza dalla foto
@@ -62,7 +62,7 @@ L'elenco è mostrato come **tabella** (Farmaco, Scadenza, Quantità, A cosa serv
 ## Hai un dubbio?
 Il pulsante **Hai un dubbio?** nella fascia verde apre una finestra dove scrivere una domanda: l'AI risponde conoscendo l'elenco dei farmaci che hai in casa (nome, principio attivo, a cosa serve, scadenza). Sono informazioni generali, non sostituiscono medico o farmacista.
 
-Per scegliere quale AI usa l'integrazione (ad esempio Claude) senza cambiare il predefinito di Home Assistant: **Impostazioni → Dispositivi e servizi → Farmaci di casa → ⚙️ Configura**.
+Per scegliere quale AI usa l'integrazione (ad esempio Claude) senza cambiare il predefinito di Home Assistant: **Impostazioni → Dispositivi e servizi → Farmaci di casa e terapie → ⚙️ Configura**.
 
 ## Fotocamera dal vivo
 Il mirino dal vivo funziona se apri Home Assistant in **https** (ad esempio con Home Assistant Cloud / Nabu Casa o un certificato) o dall'app ufficiale. In **http** semplice il browser blocca il mirino: i pulsanti **Da foto** e **Fotografa la scadenza** aprono allora la fotocamera del telefono per scattare una foto.

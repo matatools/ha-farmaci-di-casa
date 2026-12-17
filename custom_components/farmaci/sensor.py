@@ -56,7 +56,7 @@ class FarmaciSensor(SensorEntity):
         self._attr_unique_id = f"{entry.entry_id}_{kind}"
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry.entry_id)},
-            name="Farmaci di casa",
+            name="Farmaci di casa e terapie",
             entry_type=DeviceEntryType.SERVICE,
         )
         if kind == "prossima_scadenza":
@@ -110,7 +110,7 @@ class DoseSensor(SensorEntity):
     def __init__(self, data, entry: ConfigEntry) -> None:
         self._data = data
         self._attr_unique_id = f"{entry.entry_id}_prossima_dose"
-        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Farmaci di casa", entry_type=DeviceEntryType.SERVICE)
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)}, name="Farmaci di casa e terapie", entry_type=DeviceEntryType.SERVICE)
         self._sig = None
         self._compute()
 

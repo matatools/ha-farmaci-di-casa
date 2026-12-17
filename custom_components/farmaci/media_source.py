@@ -27,7 +27,7 @@ async def async_get_media_source(hass: HomeAssistant) -> MediaSource:
 
 
 class FarmaciPhotos(MediaSource):
-    name = "Farmaci di casa"
+    name = "Farmaci di casa e terapie"
 
     def __init__(self, hass: HomeAssistant) -> None:
         super().__init__(DOMAIN)
