@@ -128,6 +128,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pill{display:inline-block;text-align:center;border-radius:20px;padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap}
 .pill.buy{background:var(--red);color:#fff}.pill.soon{background:var(--amb);color:#fff}.pill.ok{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc)}.pill.unk{border:1px solid var(--divider-color);color:var(--secondary-text-color)}
 .stock details,.stock{margin-top:0}
+.hist{margin:0 0 4px;border:2px solid var(--divider-color);border-radius:12px;padding:0 12px}.hist>summary{min-height:48px;font-size:15px}.hist .hbar{display:flex;gap:8px;margin:2px 0 4px}.hist .hbar button{flex:1;min-height:40px;font-size:14px;padding:0 8px}.hist .day:first-of-type{margin-top:6px}
 .empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
 details{margin-top:20px}summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center}
 .day{margin:14px 0 4px;font-weight:700;text-transform:capitalize}.day span{font-weight:400;color:var(--secondary-text-color);font-size:14px;text-transform:none}
@@ -160,7 +161,7 @@ const HTML = `<ha-card>
 </div>
 <div class="wrap">
  <div id="list"></div>
- <details id="histBox"><summary>Storico delle prese</summary>
+ <details id="histBox" hidden><summary>Storico delle terapie concluse</summary>
   <div class="hbar"><span class="sub">Ultimi 60 giorni</span><span><button type="button" id="copyBtn">Copia storico</button> <button type="button" class="pri" id="pastBtn">+ Presa a un altro orario</button></span></div>
   <div id="hist"></div>
  </details>
@@ -230,6 +231,11 @@ class FarmaciTerapiaCard extends HTMLElement {
 
     $("newBtn").onclick = () => this.openEditor(null);
     this.shadowRoot.addEventListener("click", (e) => this.onClick(e));
+    this.shadowRoot.addEventListener("toggle", (e) => {
+      const d = e.target; if (!d.dataset || !d.dataset.hist) return;
+      this._histOpen = this._histOpen || new Set();
+      if (d.open) this._histOpen.add(d.dataset.hist); else this._histOpen.delete(d.dataset.hist);
+    }, true);
     $("pCancel").onclick = () => $("pd").close();
     $("pf").onsubmit = (e) => { e.preventDefault(); this.savePresa(); };
     $("pDel").onclick = () => this.deletePresa();
@@ -270,12 +276,13 @@ class FarmaciTerapiaCard extends HTMLElement {
       const g = t.inizio ? Math.floor((new Date(today() + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const tot = t.inizio && t.fine ? Math.floor((new Date(t.fine + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
       const sub = [this.multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
-      const chiusa = this.chiuse().has(t.id);
+      const chiusa = !this.aperte().has(t.id);
       return `<section class="ter${chiusa ? " closed" : ""}" style="--tc:${this.tcol(t)}"><div class="th" data-tog="${esc(t.id)}"><h2><button type="button" class="tog" data-tog="${esc(t.id)}" aria-expanded="${!chiusa}" aria-controls="tb-${esc(t.id)}"><span class="chev" aria-hidden="true"></span>${esc(t.nome)}</button></h2><span class="sub">${esc(sub)}${chiusa ? this.riassunto(t, now) : ""}</span><button type="button" class="ed" data-et="${esc(t.id)}">Modifica</button></div><div class="tb" id="tb-${esc(t.id)}"${chiusa ? " hidden" : ""}>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
         ${this.oggiHtml(t, now)}
         ${this.gruppiHtml(t, now)}
-        ${this.scortePanel(t)}</div></section>`;
+        ${this.scortePanel(t)}
+        ${this.storicoPanel(t)}</div></section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
     // terapie concluse o sospese
@@ -285,12 +292,12 @@ class FarmaciTerapiaCard extends HTMLElement {
     if (this.$("md").open && this.mdKey) this.openMd(...this.mdKey.split("|"));
   }
 
-  // terapie chiuse: ricordate su questo dispositivo
-  chiuse() { try { return new Set(JSON.parse(localStorage.getItem("farmaci-terapie-chiuse") || "[]")); } catch { return new Set(); } }
+  // terapie chiuse di base; quelle aperte si ricordano su questo dispositivo
+  aperte() { try { return new Set(JSON.parse(localStorage.getItem("farmaci-terapie-aperte") || "[]")); } catch { return new Set(); } }
   toggle(id) {
-    const c = this.chiuse();
+    const c = this.aperte();
     if (c.has(id)) c.delete(id); else c.add(id);
-    try { localStorage.setItem("farmaci-terapie-chiuse", JSON.stringify([...c])); } catch {}
+    try { localStorage.setItem("farmaci-terapie-aperte", JSON.stringify([...c])); } catch {}
     this.render();
   }
   // una riga sotto il nome quando la terapia è chiusa: cosa prendere ora o la prossima dose
@@ -458,18 +465,33 @@ class FarmaciTerapiaCard extends HTMLElement {
       ${t.fine ? "" : `<p class="hint">Indica la data di fine nel piano per sapere quanto comprare fino alla fine della terapia.</p>`}</details>`;
   }
 
+  // storico delle prese di una terapia, dentro il suo piano (chiuso; resta aperto se l'hai aperto)
+  storicoPanel(t) {
+    const ps = this.d.prese.filter((p) => p.ter === t.id);
+    const aperto = (this._histOpen || new Set()).has(t.id);
+    return `<details class="hist" data-hist="${esc(t.id)}"${aperto ? " open" : ""}><summary><span><b>Storico delle prese</b> <span class="sub">· ${ps.length} ${ps.length === 1 ? "presa" : "prese"}</span></span></summary>
+      <div class="hbar"><button type="button" data-copy="${esc(t.id)}">Copia storico</button> <button type="button" class="pri" data-pastt="${esc(t.id)}">+ Presa a un altro orario</button></div>
+      ${this.histHtml(ps, false)}</details>`;
+  }
+
   renderHist() {
-    const ids = new Set(this.visibili().map((t) => t.id));
+    // nel riquadro in fondo restano solo le terapie concluse o sospese
+    const ids = new Set(this.visibili().filter((t) => !this.inCorso(t)).map((t) => t.id));
+    this.$("histBox").hidden = !this.d.prese.some((p) => ids.has(p.ter));
+    this.$("hist").innerHTML = this.histHtml(this.d.prese.filter((p) => ids.has(p.ter)), true);
+  }
+
+  histHtml(lista, perPersona) {
     const rn = {}, pn = {}; for (const t of this.d.terapie) { pn[t.id] = this.persona(t.persona); for (const r of t.righe) rn[r.id] = r.nome; }
-    const ps = this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => b.ts - a.ts);
-    if (!ps.length) { this.$("hist").innerHTML = '<p class="sub">Ancora nessuna presa.</p>'; return; }
+    const ps = lista.slice().sort((a, b) => b.ts - a.ts);
+    if (!ps.length) return '<p class="sub">Ancora nessuna presa.</p>';
     // raggruppato per persona, poi per giorno
     const chi = (p) => pn[p.ter] || "Senza persona", persone = [...new Set(ps.map(chi))].sort((a, b) => a.localeCompare(b, "it"));
     let html = "";
     for (const nome of persone) {
       const pp = ps.filter((p) => chi(p) === nome);
       const cnt = {}; pp.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
-      html += `<h4 class="hp">${esc(nome)} <span>· ${pp.length} ${pp.length === 1 ? "presa" : "prese"}</span></h4>`;
+      if (perPersona || persone.length > 1) html += `<h4 class="hp">${esc(nome)} <span>· ${pp.length} ${pp.length === 1 ? "presa" : "prese"}</span></h4>`;
       // per ogni giorno una riga per farmaco, con gli orari come chip (in ordine di ora); tocca una chip per modificarla
       const giorni = [...new Set(pp.map((p) => dayKey(p.ts * 1000)))];
       for (const k of giorni) {
@@ -484,15 +506,17 @@ class FarmaciTerapiaCard extends HTMLElement {
         }
       }
     }
-    this.$("hist").innerHTML = html;
+    return html;
   }
 
   /* ---------- azioni ---------- */
   async onClick(e) {
     if (e.target === this.$("md") || e.target.closest("[data-mdx]")) return this.$("md").close();
-    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog],[data-past],[data-md]");
+    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog],[data-past],[data-md],[data-copy],[data-pastt]");
     if (!b) return;
     if (b.dataset.md) return this.openMd(...b.dataset.md.split("|"));
+    if (b.dataset.copy) return this.copy(b.dataset.copy);
+    if (b.dataset.pastt) { const t = this.d.terapie.find((x) => x.id === b.dataset.pastt); this.openPresa(null); if (t?.righe[0]) { this.$("pR").value = `${t.id}|${t.righe[0].id}`; this.$("pR").onchange(); } return; }
     const inMd = !!b.closest("#md");
     if (inMd && !b.dataset.bell && !(b.dataset.wait && !b.classList.contains("arm"))) this.$("md").close();
     if (b.dataset.past) { const [tid, rid] = b.dataset.past.split("|"); this.openPresa(null); this.$("pR").value = `${tid}|${rid}`; this.$("pR").onchange(); return; }
@@ -553,8 +577,8 @@ class FarmaciTerapiaCard extends HTMLElement {
     await this.ws({ type: "farmaci/terapie/presa_delete", presa_id: this.editPresa.id });
     this.$("pd").close(); this.toast("Presa eliminata");
   }
-  async copy() {
-    const ids = new Set(this.visibili().map((t) => t.id)), rn = {};
+  async copy(tid) {
+    const ids = tid ? new Set([tid]) : new Set(this.visibili().filter((t) => !this.inCorso(t)).map((t) => t.id)), rn = {};
     for (const t of this.d.terapie) for (const r of t.righe) rn[r.id] = r.nome;
     let cur = "", out = [];
     for (const p of this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => a.ts - b.ts)) {
