@@ -10,10 +10,10 @@ from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
-from .const import DOMAIN, SIGNAL_UPDATED
+from .const import DOMAIN, SIGNAL_TERAPIE, SIGNAL_UPDATED
 from homeassistant.util import dt as dt_util
 
-from .expiry import ai_entity, async_ask, async_read_expiry, async_read_pack, async_suggest_use
+from .expiry import ai_entity, async_ask, async_parse_plan, async_read_expiry, async_read_pack, async_suggest_use
 
 ITEM = vol.Schema(
     {
@@ -50,6 +50,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
     for cmd in (
         ws_subscribe, ws_add, ws_update, ws_delete, ws_lookup, ws_search,
         ws_confezioni, ws_status, ws_refresh, ws_read_expiry, ws_read_pack, ws_suggest_use, ws_ask, ws_take,
+        ws_ter_subscribe, ws_ter_save, ws_ter_delete, ws_ter_presa, ws_ter_presa_update, ws_ter_presa_delete, ws_ter_import,
     ):
         websocket_api.async_register_command(hass, cmd)
 
@@ -225,3 +226,108 @@ async def ws_suggest_use(hass, connection, msg) -> None:
     if _data(hass) is None:
         return _not_ready(connection, msg)
     connection.send_result(msg["id"], await async_suggest_use(hass, msg["nome"], msg["conf"], msg["pa"]))
+
+
+# ---------- piano terapeutico ----------
+def _ter(hass):
+    d = _data(hass)
+    return getattr(d, "terapie", None) if d else None
+
+
+@websocket_api.websocket_command({vol.Required("type"): "farmaci/terapie/subscribe"})
+@callback
+def ws_ter_subscribe(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+
+    @callback
+    def send() -> None:
+        t = _ter(hass)
+        if t:
+            connection.send_message(websocket_api.event_message(msg["id"], t.snapshot()))
+
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(hass, SIGNAL_TERAPIE, send)
+    connection.send_result(msg["id"])
+    send()
+
+
+@websocket_api.websocket_command({vol.Required("type"): "farmaci/terapie/save", vol.Required("terapia"): dict})
+@callback
+def ws_ter_save(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+    connection.send_result(msg["id"], ter.save(msg["terapia"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "farmaci/terapie/delete", vol.Required("terapia_id"): str})
+@callback
+def ws_ter_delete(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+    ter.delete(msg["terapia_id"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "farmaci/terapie/presa",
+        vol.Required("terapia_id"): str,
+        vol.Required("riga_id"): str,
+        vol.Optional("ts"): vol.Coerce(float),
+        vol.Optional("dose"): vol.All(str, vol.Length(max=60)),
+    }
+)
+@callback
+def ws_ter_presa(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+    try:
+        connection.send_result(msg["id"], ter.presa(msg["terapia_id"], msg["riga_id"], msg.get("ts"), msg.get("dose")))
+    except (KeyError, StopIteration):
+        connection.send_error(msg["id"], "not_found", "Terapia non trovata")
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "farmaci/terapie/presa_update",
+        vol.Required("presa_id"): str,
+        vol.Optional("ts"): vol.Coerce(float),
+        vol.Optional("dose"): vol.All(str, vol.Length(max=60)),
+    }
+)
+@callback
+def ws_ter_presa_update(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+    try:
+        connection.send_result(msg["id"], ter.presa_update(msg["presa_id"], msg.get("ts"), msg.get("dose")))
+    except StopIteration:
+        connection.send_error(msg["id"], "not_found", "Presa non trovata")
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "farmaci/terapie/presa_delete", vol.Required("presa_id"): str, vol.Optional("undo", default=False): bool}
+)
+@callback
+def ws_ter_presa_delete(hass, connection, msg) -> None:
+    ter = _ter(hass)
+    if ter is None:
+        return _not_ready(connection, msg)
+    ter.presa_delete(msg["presa_id"], msg["undo"])
+    connection.send_result(msg["id"])
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): "farmaci/terapie/import", vol.Required("testo"): vol.All(str, vol.Length(min=5, max=6000))}
+)
+@websocket_api.async_response
+async def ws_ter_import(hass, connection, msg) -> None:
+    data = _data(hass)
+    if data is None:
+        return _not_ready(connection, msg)
+    connection.send_result(msg["id"], await async_parse_plan(hass, msg["testo"], list(data.items.values())))

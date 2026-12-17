@@ -271,3 +271,55 @@ async def async_ask(hass: HomeAssistant, items: list[dict], question: str, today
     except Exception as err:  # noqa: BLE001
         _LOGGER.warning("Domanda all'AI non riuscita: %s", err)
         return {"error": "failed", "message": str(err)[:200]}
+
+
+PLAN_PROMPT = """Trasforma questo piano terapeutico (scritto da una persona, per esempio copiato da una prescrizione) in righe strutturate.
+Rispondi SOLO con un oggetto JSON, senza altro testo, nella forma:
+{"righe":[{"nome":"...","dose":"...","modo":"volte|ogni|orari|bisogno","volte":2,"ogni":8,"orari":["08:00","20:00"],"gruppo":"","max_giorno":null,"avviso":true,"nota":""}]}
+Regole:
+- nome: nome del medicinale come scritto (es. "Paracetamolo 500 mg").
+- dose: quantità per ogni presa come scritta (es. "20 gocce", "1 compressa", "2 buste").
+- modo "volte" se dice N volte al giorno (compila volte); "ogni" se dice ogni N ore (compila ogni, in ore); "orari" se indica orari precisi (compila orari HH:MM); "bisogno" se è al bisogno / se serve / se febbre o dolore (compila ogni con l'intervallo minimo, se indicato).
+- gruppo: stessa parola (es. "antidolorifici") per i farmaci che il testo dice di non prendere insieme o in alternativa tra loro; altrimenti "".
+- max_giorno: numero massimo di prese al giorno se indicato, altrimenti null.
+- avviso: true per le terapie a orario regolare, false per quelle al bisogno.
+- nota: indicazioni brevi (es. "a stomaco pieno", "con gastroprotettore").
+Non aggiungere medicinali che non sono nel testo e non cambiare le dosi.
+
+Piano:
+"""
+
+
+async def async_parse_plan(hass: HomeAssistant, testo: str, items: list[dict]) -> dict:
+    """Dal testo libero di un piano alle righe da confermare nell'editor."""
+    import json  # noqa: PLC0415
+
+    from homeassistant.components import ai_task  # noqa: PLC0415
+
+    entity_id = ai_entity(hass)
+    if entity_id is None:
+        return {"error": "no_ai"}
+    try:
+        result = await ai_task.async_generate_data(
+            hass, task_name="farmaci_piano", entity_id=entity_id, instructions=PLAN_PROMPT + testo
+        )
+        raw = result.data if isinstance(result.data, str) else json.dumps(result.data)
+        m = re.search(r"\{.*\}", raw, re.S)
+        righe = json.loads(m.group(0)).get("righe", []) if m else []
+    except Exception as err:  # noqa: BLE001
+        _LOGGER.warning("Lettura del piano non riuscita: %s", err)
+        return {"error": "failed", "message": str(err)[:200]}
+
+    # collega ogni riga al farmaco di casa con lo stesso nome, se c'è
+    def norm(s: str) -> str:
+        return re.sub(r"[^a-z0-9]", "", str(s).lower())
+
+    out = []
+    for r in righe[:40]:
+        if not isinstance(r, dict) or not r.get("nome"):
+            continue
+        first = norm(str(r["nome"]).split()[0]) if str(r["nome"]).split() else ""
+        match = next((i for i in items if first and norm(i.get("nome", "")).startswith(first[:6])), None)
+        r["item_id"] = match["id"] if match else ""
+        out.append(r)
+    return {"righe": out}

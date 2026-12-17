@@ -29,6 +29,17 @@ I dati restano nella tua installazione (`.storage/farmaci.items`) e tutti i tele
 ## Per leggere la scadenza dalla foto
 Serve un'integrazione **AI Task** che accetti immagini. Ad esempio aggiungi *OpenAI Conversation*, *Google Generative AI* o *Anthropic*, poi in **Impostazioni → Sistema → Generale → AI Task** scegli quella entità come predefinita. La scheda la trova da sola (in fondo alla scheda c'è scritto quale usa). Senza AI il pulsante non compare e la scadenza si scrive a mano.
 
+## Piano terapeutico
+Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-card`; con `persona: person.nome` mostra solo le terapie di quella persona).
+- **Nuova terapia**: nome, persona, telefono che riceve i promemoria (app Companion), date di inizio e fine.
+- Per ogni farmaco: dose, quando (N volte al giorno, ogni N ore, orari fissi, al bisogno con intervallo minimo), massimo al giorno, nota, collegamento al farmaco di casa per **scalare le scorte** a ogni presa.
+- **Non insieme a (gruppo)**: i farmaci con lo stesso gruppo (es. `antidolorifici`) non si sovrappongono; dopo averne preso uno, gli altri restano bloccati finché non scade il suo intervallo.
+- **Incolla il piano**: l'AI trasforma il testo di una prescrizione in righe da controllare prima di salvare.
+- **Presa ora** registra data e ora; una presa in anticipo chiede conferma; storico modificabile e copiabile.
+- **Promemoria sul telefono** all'ora della dose, con i tasti **Presa** e **Tra 15 minuti** nella notifica, anche ad app chiusa.
+
+Le dosi sono quelle che inserisci tu: per dubbi su dosi e combinazioni chiedi al medico o al farmacista.
+
 ## Vista a tabella
 L'elenco è mostrato come **tabella** (Farmaco, Scadenza, Quantità, A cosa serve, azioni): tocca l'intestazione di una colonna per ordinare, di nuovo per invertire. Con il selettore **Tabella / Schede** torni alla vista a schede (la scelta resta memorizzata sul dispositivo). Sui telefoni la tabella si dispone a righe impilate. Per fissare la vista: `vista: schede` nella configurazione della scheda.
 

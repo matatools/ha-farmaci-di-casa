@@ -15,3 +15,6 @@ STATIC_URL = "/farmaci_static"
 SIGNAL_UPDATED = "farmaci_updated"
 
 SOON_DAYS = 90
+
+STORAGE_TERAPIE = "farmaci.terapie"
+SIGNAL_TERAPIE = "farmaci_terapie_updated"

@@ -19,6 +19,7 @@ from homeassistant.helpers.storage import Store
 from .aifa import AifaDb
 from .leaflet_view import LeafletView
 from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED, STATIC_URL, STORAGE_KEY, STORAGE_VERSION
+from .terapia import Terapie
 from .websocket_api import async_register_commands
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
@@ -139,6 +140,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await data.async_load()
     hass.data[DOMAIN] = data
     entry.runtime_data = data
+    data.terapie = Terapie(hass, data)
+    await data.terapie.async_load()
+    data.terapie.async_start(entry)
 
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
@@ -148,11 +152,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.data[f"{DOMAIN}_static"] = True
 
     # La scheda "custom:farmaci-card" viene caricata in tutte le dashboard, senza risorse da aggiungere a mano.
-    js = os.path.join(os.path.dirname(__file__), "frontend", "farmaci-card.js")
-    ver = int(await hass.async_add_executor_job(os.path.getmtime, js))
-    card_url = f"{STATIC_URL}/farmaci-card.js?v={ver}"
-    frontend.add_extra_js_url(hass, card_url)
-    entry.async_on_unload(lambda: frontend.remove_extra_js_url(hass, card_url))
+    for name in ("farmaci-card.js", "farmaci-terapia-card.js"):
+        js = os.path.join(os.path.dirname(__file__), "frontend", name)
+        ver = int(await hass.async_add_executor_job(os.path.getmtime, js))
+        url = f"{STATIC_URL}/{name}?v={ver}"
+        frontend.add_extra_js_url(hass, url)
+        entry.async_on_unload(lambda u=url: frontend.remove_extra_js_url(hass, u))
     # versioni precedenti: pannello nella barra laterale
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
 

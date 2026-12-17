@@ -1,0 +1,424 @@
+// Scheda "Terapia" per le dashboard di Home Assistant (type: custom:farmaci-terapia-card).
+// Opzioni: persona: person.nome (mostra solo le sue terapie), title: "…" o false.
+(() => {
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const H = 3600e3;
+const pad = (n) => String(n).padStart(2, "0");
+const dayKey = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const today = () => dayKey(Date.now());
+const hm = (ms) => new Date(ms).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+const isToday = (ms) => dayKey(ms) === today();
+const isTomorrow = (ms) => dayKey(ms) === dayKey(Date.now() + 864e5);
+const dayLabel = (ms) => new Date(ms).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" });
+const dateLab = (iso) => (iso ? new Date(iso + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" }) : "");
+const when = (ms) => (isToday(ms) ? "oggi alle " : dayKey(ms) === dayKey(Date.now() - 864e5) ? "ieri alle " : isTomorrow(ms) ? "domani alle " : new Date(ms).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " alle ") + hm(ms);
+const at = (ms) => (isToday(ms) ? "" : isTomorrow(ms) ? "domani " : new Date(ms).toLocaleDateString("it-IT", { day: "numeric", month: "short" }) + " ") + hm(ms);
+const dur = (ms) => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+const toLocalInput = (ms) => { const d = new Date(ms); return `${dayKey(ms)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const num = (n) => String(n).replace(".", ",");
+const posologia = (r) => {
+  const p = r.modo === "volte" ? `${r.volte} ${r.volte === 1 ? "volta" : "volte"} al giorno`
+    : r.modo === "ogni" ? `ogni ${num(r.ogni)} ore`
+    : r.modo === "orari" ? `alle ${r.orari.join(", ")}`
+    : "al bisogno" + (r.ogni ? `, almeno ${num(r.ogni)} ore tra due prese` : "");
+  return [r.dose, p].filter(Boolean).join(" · ") + (r.max_giorno ? ` · max ${r.max_giorno} al giorno` : "");
+};
+
+const CSS = `
+:host{display:block;color:var(--primary-text-color);--acc:#00875a;--red:var(--error-color,#d1242f);--amb:var(--warning-color,#c77700);--pk:color-mix(in srgb,#e0607e 12%,var(--card-background-color,#fff))}
+*{box-sizing:border-box;min-width:0}
+ha-card{overflow:hidden}
+.head{background:var(--acc);color:#fff;padding:18px 16px;display:grid;gap:12px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h1{margin:0;font-size:26px;font-weight:600;line-height:1.1;font-family:"Source Serif 4",Georgia,serif;flex:1}
+#next{background:rgba(0,0,0,.18);border-radius:10px;padding:10px 14px;font-size:17px;line-height:1.35}
+#next b{font-size:20px}#next small{display:block;font-size:14px;opacity:.9}#next:empty{display:none}
+button,.btn{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500}
+.head button{background:#fff;color:#121212;border-color:transparent;font-weight:600}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.dang{color:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{padding:16px}
+.ter{margin-bottom:22px}.ter:last-child{margin-bottom:0}
+.th{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:baseline;margin-bottom:10px}
+.th h2{margin:0;font-size:22px;font-weight:700}.th .sub{flex:1}
+.th button{min-height:36px;font-size:14px;padding:0 12px}
+.sub{font-size:14px;color:var(--secondary-text-color)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.med{border:2px solid var(--divider-color);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:5px;background:var(--card-background-color)}
+.med.al{background:var(--pk)}
+.med.due{border-color:var(--red)}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.cat{font-size:13px;font-weight:600;color:var(--secondary-text-color)}
+.med h3{margin:0;font-size:20px;font-weight:700;line-height:1.15}
+.pos{font-size:14px}
+.dots{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--secondary-text-color);flex-wrap:wrap}
+.dot{width:13px;height:13px;border-radius:50%;border:2px solid var(--acc)}.dot.on{background:var(--acc)}
+.st{font-size:14px;color:var(--secondary-text-color)}.st b{color:var(--primary-text-color)}
+.st.warn{color:var(--red);font-weight:600}.st.due{color:var(--red);font-weight:800}
+.go{margin-top:auto;min-height:46px;border:0;background:var(--primary-text-color);color:var(--card-background-color);font-weight:700;font-size:16px}
+.go.wait{background:none;color:var(--primary-text-color);border:2px dashed var(--divider-color)}
+.go.arm{background:var(--red);color:#fff;font-size:14px}
+.bell{min-height:32px;padding:0 10px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
+.bell[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
+details{margin-top:20px}summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center}
+.day{margin:14px 0 4px;font-weight:700;text-transform:capitalize}.day span{font-weight:400;color:var(--secondary-text-color);font-size:14px;text-transform:none}
+.row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;border-top:1px solid var(--divider-color)}
+.row time{font-weight:700;font-variant-numeric:tabular-nums}.row button{min-height:40px;border:0;background:none;text-decoration:underline;color:var(--secondary-text-color);font-size:14px;padding:0 6px}
+.hbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+.old{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--divider-color)}
+dialog{border:0;border-radius:16px;padding:0;width:min(640px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card-background-color);color:var(--primary-text-color)}
+dialog::backdrop{background:rgba(0,0,0,.5)}
+form{padding:20px}dialog h2{margin:0 0 6px;font-size:22px;font-weight:600}
+label{display:block;font-size:14px;color:var(--secondary-text-color);margin:10px 0 4px}
+input,select,textarea{font:inherit;font-size:16px;width:100%;min-height:44px;border:1px solid var(--divider-color);border-radius:10px;padding:8px 12px;background:var(--card-background-color);color:var(--primary-text-color)}
+textarea{min-height:110px;resize:vertical}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 12px}
+.ck{display:flex;align-items:center;gap:8px;margin:12px 0 0;color:var(--primary-text-color);font-size:15px}.ck input{width:22px;min-height:22px}
+fieldset{border:2px solid var(--divider-color);border-radius:12px;padding:4px 12px 12px;margin:12px 0 0}
+legend{font-weight:700;padding:0 6px}
+.fb{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}.fb .sp{flex:1}
+.imp{border:2px dashed var(--divider-color);border-radius:12px;padding:4px 12px 12px;margin-top:14px}
+.err{color:var(--red);font-size:14px;margin:8px 0 0}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--primary-text-color);color:var(--card-background-color);border-radius:12px;padding:8px 8px 8px 16px;display:none;gap:6px;align-items:center;z-index:10;max-width:calc(100vw - 24px);flex-wrap:wrap}
+#toast.on{display:flex}#toast button{min-height:38px;border:0;background:none;color:inherit;text-decoration:underline;font-weight:700;padding:0 8px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+`;
+
+const HTML = `<ha-card>
+<div class="head">
+ <div class="top"><h1 id="ttl">Terapia</h1><button type="button" id="newBtn">Nuova terapia</button></div>
+ <div id="next" aria-live="polite"></div>
+</div>
+<div class="wrap">
+ <div id="list"></div>
+ <details id="histBox"><summary>Storico delle prese</summary>
+  <div class="hbar"><span class="sub">Ultimi 60 giorni</span><span><button type="button" id="copyBtn">Copia storico</button> <button type="button" class="pri" id="pastBtn">+ Presa a un altro orario</button></span></div>
+  <div id="hist"></div>
+ </details>
+ <div id="oldBox"></div>
+</div>
+</ha-card>
+<dialog id="pd"><form id="pf" method="dialog">
+ <h2 id="pdT">Modifica presa</h2>
+ <label for="pR">Farmaco</label><select id="pR"></select>
+ <label for="pDose">Dose</label><input id="pDose" autocomplete="off">
+ <label for="pTs">Data e ora</label><input id="pTs" type="datetime-local">
+ <div class="fb"><button type="button" class="dang" id="pDel">Elimina</button><span class="sp"></span><button type="button" id="pCancel">Annulla</button><button type="submit" class="pri">Salva</button></div>
+</form></dialog>
+<dialog id="ed"><form id="ef" method="dialog">
+ <h2 id="edT">Nuova terapia</h2>
+ <div class="g2">
+  <div><label for="eNome">Nome della terapia</label><input id="eNome" required placeholder="es. Dopo l'intervento"></div>
+  <div><label for="ePers">Per chi</label><select id="ePers"></select></div>
+ </div>
+ <label for="eNot">Promemoria sul telefono</label><select id="eNot"></select>
+ <div class="g2">
+  <div><label for="eIni">Dal</label><input id="eIni" type="date"></div>
+  <div><label for="eFine">Al (vuoto: senza fine)</label><input id="eFine" type="date"></div>
+ </div>
+ <label class="ck"><input type="checkbox" id="eAtt"> Terapia in corso</label>
+ <div class="imp">
+  <label for="eTxt">Incolla il piano (prescrizione o appunti): l'AI lo trasforma in righe da controllare</label>
+  <textarea id="eTxt" placeholder="es. Amoxicillina 1 compressa ogni 8 ore per 6 giorni&#10;Paracetamolo 500 mg se febbre, almeno 4 ore tra due prese"></textarea>
+  <button type="button" id="eImp" style="margin-top:8px">Leggi il piano con l'AI</button>
+  <p class="err" id="eImpMsg" hidden></p>
+ </div>
+ <div id="eRows"></div>
+ <button type="button" id="eAdd" style="margin-top:12px">+ Aggiungi un farmaco</button>
+ <label for="eNote">Note</label><input id="eNote" placeholder="es. visita di controllo il 10 gennaio">
+ <p class="err" id="eErr" hidden></p>
+ <div class="fb"><button type="button" class="dang" id="eDel">Elimina terapia</button><span class="sp"></span><button type="button" id="eCancel">Annulla</button><button type="submit" class="pri">Salva</button></div>
+</form></dialog>
+<div id="toast" role="status"><span id="tT"></span><button type="button" id="tUndo">Annulla</button><button type="button" id="tEdit">Cambia ora</button></div>`;
+
+class FarmaciTerapiaCard extends HTMLElement {
+  constructor() { super(); this.d = { terapie: [], prese: [], stato: {} }; this.items = []; }
+  setConfig(c) { this._config = c || {}; }
+  static getStubConfig() { return {}; }
+  getCardSize() { return 8; }
+  getGridOptions() { return { columns: "full", min_columns: 6 }; }
+  set hass(h) { this._hass = h; if (!this._init) this._setup(); }
+  $(i) { return this.shadowRoot.getElementById(i); }
+  ws(m) { return this._hass.callWS(m); }
+
+  _setup() {
+    this._init = true;
+    this.attachShadow({ mode: "open" }).innerHTML = `<style>${CSS}</style>${HTML}`;
+    const $ = (i) => this.$(i), cfg = this._config || {};
+    if (cfg.title === false || cfg.title === "") this.shadowRoot.querySelector(".top h1").textContent = "";
+    else if (cfg.title) $("ttl").textContent = cfg.title;
+    this._hass.connection.subscribeMessage((m) => { this.d = m; this.render(); }, { type: "farmaci/terapie/subscribe" })
+      .catch((e) => { $("list").innerHTML = `<div class="empty">Integrazione non pronta: ${esc(e.message || e.code)}</div>`; });
+    this._hass.connection.subscribeMessage((m) => { this.items = m.items || []; }, { type: "farmaci/subscribe" }).catch(() => {});
+    setInterval(() => this.render(), 30000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) this.render(); });
+
+    $("newBtn").onclick = () => this.openEditor(null);
+    this.shadowRoot.addEventListener("click", (e) => this.onClick(e));
+    $("pCancel").onclick = () => $("pd").close();
+    $("pf").onsubmit = (e) => { e.preventDefault(); this.savePresa(); };
+    $("pDel").onclick = () => this.deletePresa();
+    $("pastBtn").onclick = () => this.openPresa(null);
+    $("copyBtn").onclick = () => this.copy();
+    $("eCancel").onclick = () => $("ed").close();
+    $("ef").onsubmit = (e) => { e.preventDefault(); this.saveTerapia(); };
+    $("eDel").onclick = () => this.deleteTerapia();
+    $("eAdd").onclick = () => { this.collectRows(); this.rows.push({ modo: "volte", volte: 2, avviso: true }); this.drawRows(); };
+    $("eImp").onclick = () => this.importText();
+    $("ePers").onchange = () => { const s = this.suggestNotify($("ePers").value); if (s) $("eNot").value = s; };
+    $("tUndo").onclick = () => { this.$("toast").classList.remove("on"); if (this.lastPresa) this.ws({ type: "farmaci/terapie/presa_delete", presa_id: this.lastPresa, undo: true }); };
+    $("tEdit").onclick = () => { this.$("toast").classList.remove("on"); const p = this.d.prese.find((x) => x.id === this.lastPresa); if (p) this.openPresa(p); };
+  }
+
+  /* ---------- dati ---------- */
+  persona(id) { const s = this._hass.states[id]; return s ? s.attributes.friendly_name || id : id ? id.replace("person.", "") : ""; }
+  visibili() {
+    const p = (this._config || {}).persona;
+    return this.d.terapie.filter((t) => !p || t.persona === p);
+  }
+  inCorso(t) { const o = today(); return t.attiva && (!t.inizio || t.inizio <= o) && (!t.fine || o <= t.fine); }
+  righe() { const out = []; for (const t of this.visibili()) for (const r of t.righe) out.push({ t, r }); return out; }
+  st(r) { return this.d.stato[r.id] || {}; }
+
+  /* ---------- disegno ---------- */
+  render() {
+    const $ = (i) => this.$(i);
+    if (!$("list")) return;
+    const now = Date.now(), att = this.visibili().filter((t) => this.inCorso(t)), multi = new Set(this.visibili().map((t) => t.persona)).size > 1 && !(this._config || {}).persona;
+    // prossima scadenza in alto
+    const due = [];
+    for (const t of att) for (const r of t.righe) { const n = this.st(r).next; if (r.avviso && n) due.push({ t, r, d: n * 1000 }); }
+    due.sort((a, b) => a.d - b.d);
+    const late = due.filter((x) => x.d <= now), who = (x) => (multi ? ` (${esc(this.persona(x.t.persona))})` : "");
+    if (!att.length) $("next").innerHTML = "";
+    else if (late.length) $("next").innerHTML = `Da prendere ora: <b>${late.map((x) => esc(x.r.nome) + who(x)).join(", ")}</b>` + (due[late.length] ? `<small>Poi: ${esc(due[late.length].r.nome)} ${isToday(due[late.length].d) ? "alle " : ""}${at(due[late.length].d)}</small>` : "");
+    else if (due.length) $("next").innerHTML = `Prossima: <b>${esc(due[0].r.nome)}</b>${who(due[0])} ${isToday(due[0].d) ? "alle" : ""} <b>${at(due[0].d)}</b><small>tra ${dur(due[0].d - now)}${due[0].r.dose ? " · " + esc(due[0].r.dose) : ""}</small>`;
+    else $("next").innerHTML = "Nessuna dose in programma<small>Gli orari compaiono dopo la prima presa dei farmaci con il promemoria attivo.</small>";
+
+    $("list").innerHTML = att.length ? att.map((t) => {
+      const g = t.inizio ? Math.floor((new Date(today() + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
+      const tot = t.inizio && t.fine ? Math.floor((new Date(t.fine + "T12:00") - new Date(t.inizio + "T12:00")) / 864e5) + 1 : null;
+      const sub = [multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
+      return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>
+        ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
+        <div class="grid">${t.righe.map((r) => this.card(t, r)).join("") || '<div class="empty">Nessun farmaco nel piano.</div>'}</div></section>`;
+    }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
+
+    // terapie concluse o sospese
+    const old = this.visibili().filter((t) => !this.inCorso(t));
+    $("oldBox").innerHTML = old.length ? `<details><summary>Terapie concluse o non ancora iniziate (${old.length})</summary>${old.map((t) => `<div class="old"><span><b>${esc(t.nome)}</b> <span class="sub">${esc(this.persona(t.persona))} · ${t.inizio ? "dal " + dateLab(t.inizio) : ""}${t.fine ? " al " + dateLab(t.fine) : ""}${t.attiva ? "" : " · sospesa"}</span></span><button type="button" data-et="${esc(t.id)}">Modifica</button></div>`).join("")}</details>` : "";
+    this.renderHist();
+  }
+
+  card(t, r) {
+    const s = this.st(r), now = Date.now(), last = s.ultima ? s.ultima * 1000 : null, nxt = s.next ? s.next * 1000 : null, ear = s.earliest ? s.earliest * 1000 : null;
+    let st = last ? `Ultima: <b>${esc(when(last))}</b>` : "Nessuna presa registrata", cls = "";
+    if (s.blocco && s.blocco.until * 1000 > now) { st += `<br>Bloccato fino a <b>${at(s.blocco.until * 1000)}</b>: hai preso ${esc(s.blocco.nome)} ${esc(when(s.blocco.ts * 1000))}`; cls = "warn"; }
+    else if (s.max) { st += "<br>Raggiunto il massimo di oggi"; cls = "warn"; }
+    else if (nxt && nxt > now) { st += `<br>Prossima ${r.modo === "ogni" || r.gruppo ? "dalle" : "verso le"} <b>${at(nxt)}</b> (tra ${dur(nxt - now)})`; }
+    else if (nxt && r.avviso) { st += "<br>È ora della prossima presa"; cls = "due"; }
+    else if (ear && ear > now) { st += `<br>Non prima delle <b>${at(ear)}</b>`; cls = "warn"; }
+    else if (last) st += "<br>Si può prendere ora";
+    const n = s.oggi || 0, tot = r.modo === "volte" ? r.volte : r.modo === "orari" ? r.orari.length : 0;
+    const dots = tot ? `<div class="dots">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<span class="dot${i < n ? " on" : ""}"></span>`).join("")}<span>oggi ${n} di ${tot}</span></div>` : `<div class="dots"><span>oggi ${n} ${n === 1 ? "presa" : "prese"}</span></div>`;
+    const wait = ear && ear > now;
+    const btn = wait ? `<button type="button" class="go wait" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">Non ancora · ${isToday(ear) ? "dalle " : ""}${at(ear)}</button>` : `<button type="button" class="go" data-take="${esc(t.id)}|${esc(r.id)}">Presa ora</button>`;
+    const item = r.item_id && this.items.find((i) => i.id === r.item_id);
+    const scorta = item && item.pezzi && typeof item.rimasti === "number" ? `<div class="sub">In casa: ${num(item.rimasti)} ${esc(item.unita || "pezzi")}</div>` : "";
+    return `<article class="med${r.gruppo ? " al" : ""}${cls === "due" ? " due" : ""}">
+      <div class="r1"><div class="cat">${esc(r.nota || (r.gruppo ? "Gruppo " + r.gruppo : r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
+      <h3>${esc(r.nome)}</h3><div class="pos">${esc(posologia(r))}</div>${dots}
+      <div class="st ${cls}">${st}</div>${scorta}${btn}</article>`;
+  }
+
+  renderHist() {
+    const ids = new Set(this.visibili().map((t) => t.id));
+    const rn = {}; for (const t of this.d.terapie) for (const r of t.righe) rn[r.id] = r.nome;
+    const ps = this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => b.ts - a.ts);
+    if (!ps.length) { this.$("hist").innerHTML = '<p class="sub">Ancora nessuna presa.</p>'; return; }
+    const cnt = {}; ps.forEach((p) => { const k = dayKey(p.ts * 1000); cnt[k] = (cnt[k] || 0) + 1; });
+    let html = "", cur = "";
+    for (const p of ps) {
+      const k = dayKey(p.ts * 1000);
+      if (k !== cur) { cur = k; html += `<div class="day">${esc(dayLabel(p.ts * 1000))} <span>· ${cnt[k]} ${cnt[k] === 1 ? "presa" : "prese"}</span></div>`; }
+      html += `<div class="row"><time>${hm(p.ts * 1000)}</time><div><b>${esc(rn[p.riga] || "?")}</b> <span class="sub">${esc(p.dose)}</span></div><button type="button" data-ep="${esc(p.id)}">Modifica</button></div>`;
+    }
+    this.$("hist").innerHTML = html;
+  }
+
+  /* ---------- azioni ---------- */
+  async onClick(e) {
+    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep]");
+    if (!b) return;
+    if (b.dataset.et) return this.openEditor(this.d.terapie.find((t) => t.id === b.dataset.et));
+    if (b.dataset.ep) return this.openPresa(this.d.prese.find((p) => p.id === b.dataset.ep));
+    const [tid, rid] = (b.dataset.take || b.dataset.bell).split("|");
+    const t = this.d.terapie.find((x) => x.id === tid);
+    if (b.dataset.bell) {
+      const righe = t.righe.map((r) => (r.id === rid ? { ...r, avviso: !r.avviso } : r));
+      return this.ws({ type: "farmaci/terapie/save", terapia: { ...t, righe } });
+    }
+    if (b.dataset.wait && !b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "In anticipo: tocca di nuovo per registrare comunque"; return; }
+    b.disabled = true;
+    try {
+      const p = await this.ws({ type: "farmaci/terapie/presa", terapia_id: tid, riga_id: rid });
+      this.lastPresa = p.id;
+      const r = t.righe.find((x) => x.id === rid);
+      this.toast(`${r.nome} registrato alle ${hm(p.ts * 1000)}`, true);
+    } catch (err) { this.toast("Non registrato: " + (err.message || err.code)); b.disabled = false; }
+  }
+
+  toast(msg, undo) {
+    const el = this.$("toast");
+    this.$("tT").textContent = msg;
+    this.$("tUndo").hidden = this.$("tEdit").hidden = !undo;
+    el.classList.add("on");
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => el.classList.remove("on"), undo ? 7000 : 3000);
+  }
+
+  openPresa(p) {
+    const $ = (i) => this.$(i), all = this.righe();
+    if (!all.length) return this.toast("Prima crea una terapia");
+    this.editPresa = p;
+    $("pR").innerHTML = all.map(({ t, r }) => `<option value="${esc(t.id)}|${esc(r.id)}">${esc(r.nome)} · ${esc(t.nome)}</option>`).join("");
+    $("pR").disabled = !!p;
+    $("pdT").textContent = p ? "Modifica presa" : "Aggiungi presa";
+    $("pDel").hidden = !p;
+    $("pDel").textContent = "Elimina"; $("pDel").classList.remove("arm");
+    if (p) { $("pR").value = `${p.ter}|${p.riga}`; $("pDose").value = p.dose; $("pTs").value = toLocalInput(p.ts * 1000); }
+    else { const [t, r] = $("pR").value.split("|"); $("pDose").value = all.find((x) => x.r.id === r)?.r.dose || ""; $("pTs").value = toLocalInput(Date.now()); }
+    $("pR").onchange = () => { const r = $("pR").value.split("|")[1]; $("pDose").value = all.find((x) => x.r.id === r)?.r.dose || ""; };
+    $("pd").showModal();
+  }
+  async savePresa() {
+    const $ = (i) => this.$(i), ts = new Date($("pTs").value).getTime() / 1000;
+    if (!isFinite(ts)) return $("pTs").focus();
+    try {
+      if (this.editPresa) await this.ws({ type: "farmaci/terapie/presa_update", presa_id: this.editPresa.id, ts, dose: $("pDose").value.trim() });
+      else { const [tid, rid] = $("pR").value.split("|"); await this.ws({ type: "farmaci/terapie/presa", terapia_id: tid, riga_id: rid, ts, dose: $("pDose").value.trim() }); }
+      $("pd").close();
+    } catch (e) { this.toast("Non salvato: " + (e.message || e.code)); }
+  }
+  async deletePresa() {
+    const b = this.$("pDel");
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Conferma eliminazione"; return; }
+    await this.ws({ type: "farmaci/terapie/presa_delete", presa_id: this.editPresa.id });
+    this.$("pd").close(); this.toast("Presa eliminata");
+  }
+  async copy() {
+    const ids = new Set(this.visibili().map((t) => t.id)), rn = {};
+    for (const t of this.d.terapie) for (const r of t.righe) rn[r.id] = r.nome;
+    let cur = "", out = [];
+    for (const p of this.d.prese.filter((p) => ids.has(p.ter)).sort((a, b) => a.ts - b.ts)) {
+      const k = dayKey(p.ts * 1000);
+      if (k !== cur) { cur = k; out.push((out.length ? "\n" : "") + dayLabel(p.ts * 1000)); }
+      out.push(`${hm(p.ts * 1000)}  ${rn[p.riga] || "?"}${p.dose ? " — " + p.dose : ""}`);
+    }
+    try { await navigator.clipboard.writeText(out.join("\n") || "Nessuna presa"); this.toast("Storico copiato"); } catch { this.toast("Copia non riuscita"); }
+  }
+
+  /* ---------- editor del piano ---------- */
+  notifyServices() { return Object.keys(this._hass.services.notify || {}).filter((s) => s.startsWith("mobile_app_")).sort(); }
+  suggestNotify(pid) {
+    const trk = this._hass.states[pid]?.attributes?.device_trackers || [], svcs = this.notifyServices();
+    for (const d of trk) { const s = "mobile_app_" + d.split(".")[1]; if (svcs.includes(s)) return s; }
+    return "";
+  }
+  openEditor(t) {
+    const $ = (i) => this.$(i), persone = Object.keys(this._hass.states).filter((e) => e.startsWith("person.")).sort();
+    const me = persone.find((p) => this._hass.states[p].attributes.user_id === this._hass.user?.id) || persone[0] || "";
+    this.editT = t;
+    const pid = t ? t.persona : (this._config || {}).persona || me;
+    $("edT").textContent = t ? "Modifica piano" : "Nuova terapia";
+    $("ePers").innerHTML = persone.map((p) => `<option value="${esc(p)}">${esc(this.persona(p))}</option>`).join("") + (pid && !persone.includes(pid) ? `<option value="${esc(pid)}">${esc(pid)}</option>` : "");
+    $("ePers").value = pid;
+    $("eNot").innerHTML = `<option value="">Nessun promemoria</option>` + this.notifyServices().map((s) => `<option value="${esc(s)}">${esc(s.replace("mobile_app_", "App: ").replace(/_/g, " "))}</option>`).join("")
+      + (t?.notify && !this.notifyServices().includes(t.notify) ? `<option value="${esc(t.notify)}">${esc(t.notify)}</option>` : "");
+    $("eNot").value = t ? t.notify : this.suggestNotify(pid);
+    $("eNome").value = t?.nome || "";
+    $("eIni").value = t?.inizio || today();
+    $("eFine").value = t?.fine || "";
+    $("eAtt").checked = t ? t.attiva : true;
+    $("eNote").value = t?.note || "";
+    $("eTxt").value = ""; $("eImpMsg").hidden = true; $("eErr").hidden = true;
+    $("eDel").hidden = !t; $("eDel").textContent = "Elimina terapia"; $("eDel").classList.remove("arm");
+    this.rows = t ? t.righe.map((r) => ({ ...r })) : [];
+    this.drawRows();
+    $("ed").showModal();
+  }
+  drawRows() {
+    const items = [...this.items].sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+    const opt = (v, cur, lab) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(lab)}</option>`;
+    this.$("eRows").innerHTML = this.rows.map((r, i) => `<fieldset data-i="${i}"><legend>${esc(r.nome || "Farmaco " + (i + 1))}</legend>
+      <div class="g2">
+       <div><label>Farmaco</label><input data-k="nome" value="${esc(r.nome || "")}" required placeholder="es. Paracetamolo 500 mg"></div>
+       <div><label>Dose per presa</label><input data-k="dose" value="${esc(r.dose || "")}" placeholder="es. 1 compressa"></div>
+       <div><label>Quando</label><select data-k="modo">${opt("volte", r.modo, "N volte al giorno")}${opt("ogni", r.modo, "Ogni N ore")}${opt("orari", r.modo, "A orari fissi")}${opt("bisogno", r.modo, "Al bisogno")}</select></div>
+       <div data-show="volte"><label>Volte al giorno</label><input data-k="volte" type="number" min="1" max="24" value="${esc(r.volte || 2)}"></div>
+       <div data-show="ogni bisogno"><label>Ogni quante ore${r.modo === "bisogno" ? " (minimo)" : ""}</label><input data-k="ogni" type="number" min="0.5" max="168" step="0.5" value="${esc(r.ogni ?? "")}"></div>
+       <div data-show="orari"><label>Orari (es. 08:00, 20:00)</label><input data-k="orari" value="${esc((r.orari || []).join(", "))}"></div>
+       <div><label>Farmaco di casa (scala le scorte)</label><select data-k="item_id"><option value="">—</option>${items.map((it) => opt(it.id, r.item_id, it.nome + (it.conf ? " · " + it.conf.slice(0, 40) : ""))).join("")}</select></div>
+       <div><label>Unità da scalare per presa</label><input data-k="quanto" type="number" min="0" step="0.5" value="${esc(r.quanto ?? "")}" placeholder="es. 1"></div>
+       <div><label>Non insieme a (gruppo)</label><input data-k="gruppo" value="${esc(r.gruppo || "")}" placeholder="es. antidolorifici"></div>
+       <div><label>Massimo al giorno</label><input data-k="max_giorno" type="number" min="1" max="48" value="${esc(r.max_giorno ?? "")}"></div>
+      </div>
+      <label>Nota</label><input data-k="nota" value="${esc(r.nota || "")}" placeholder="es. a stomaco pieno">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><label class="ck"><input type="checkbox" data-k="avviso"${r.avviso ? " checked" : ""}> Promemoria</label><button type="button" class="dang" data-rm="${i}" style="margin-top:10px">Togli dal piano</button></div>
+    </fieldset>`).join("");
+    this.$("eRows").querySelectorAll("fieldset").forEach((fs) => {
+      const sync = () => { const m = fs.querySelector('[data-k="modo"]').value; fs.querySelectorAll("[data-show]").forEach((d) => (d.hidden = !d.dataset.show.split(" ").includes(m))); };
+      fs.querySelector('[data-k="modo"]').onchange = sync; sync();
+      fs.querySelector('[data-k="nome"]').oninput = (e) => (fs.querySelector("legend").textContent = e.target.value || "Farmaco");
+    });
+    this.$("eRows").querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { this.collectRows(); this.rows.splice(+b.dataset.rm, 1); this.drawRows(); }));
+  }
+  collectRows() {
+    this.rows = [...this.$("eRows").querySelectorAll("fieldset")].map((fs) => {
+      const r = { ...this.rows[+fs.dataset.i] };
+      fs.querySelectorAll("[data-k]").forEach((el) => { r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value; });
+      return r;
+    });
+  }
+  async importText() {
+    const $ = (i) => this.$(i), txt = $("eTxt").value.trim();
+    if (txt.length < 5) return $("eTxt").focus();
+    $("eImp").disabled = true; $("eImp").textContent = "Leggo il piano…"; $("eImpMsg").hidden = true;
+    try {
+      const r = await this.ws({ type: "farmaci/terapie/import", testo: txt });
+      if (r.error) throw new Error(r.error === "no_ai" ? "nessuna AI configurata" : r.message || r.error);
+      this.collectRows();
+      this.rows.push(...r.righe.map((x) => ({ ...x, orari: Array.isArray(x.orari) ? x.orari : [] })));
+      this.drawRows();
+      $("eImpMsg").textContent = `Aggiunte ${r.righe.length} righe: controlla dosi e orari prima di salvare.`; $("eImpMsg").style.color = "var(--acc)"; $("eImpMsg").hidden = false;
+      $("eTxt").value = "";
+    } catch (e) { $("eImpMsg").textContent = "Lettura non riuscita: " + (e.message || e.code); $("eImpMsg").style.color = ""; $("eImpMsg").hidden = false; }
+    $("eImp").disabled = false; $("eImp").textContent = "Leggi il piano con l'AI";
+  }
+  async saveTerapia() {
+    const $ = (i) => this.$(i);
+    this.collectRows();
+    const bad = this.rows.findIndex((r) => !String(r.nome || "").trim());
+    if (bad >= 0) { $("eErr").textContent = "Ogni farmaco del piano deve avere un nome."; $("eErr").hidden = false; return; }
+    if ($("eFine").value && $("eIni").value && $("eFine").value < $("eIni").value) { $("eErr").textContent = "La data di fine è prima dell'inizio."; $("eErr").hidden = false; return; }
+    const ter = { ...(this.editT || {}), nome: $("eNome").value.trim(), persona: $("ePers").value, notify: $("eNot").value, inizio: $("eIni").value, fine: $("eFine").value, attiva: $("eAtt").checked, note: $("eNote").value.trim(), righe: this.rows };
+    try { await this.ws({ type: "farmaci/terapie/save", terapia: ter }); $("ed").close(); this.toast(this.editT ? "Piano aggiornato" : "Terapia creata"); }
+    catch (e) { $("eErr").textContent = "Non salvato: " + (e.message || e.code); $("eErr").hidden = false; }
+  }
+  async deleteTerapia() {
+    const b = this.$("eDel");
+    if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Conferma: elimina terapia e storico"; return; }
+    await this.ws({ type: "farmaci/terapie/delete", terapia_id: this.editT.id });
+    this.$("ed").close(); this.toast("Terapia eliminata");
+  }
+}
+
+const defineCard = () => { if (!customElements.get("farmaci-terapia-card")) customElements.define("farmaci-terapia-card", class extends FarmaciTerapiaCard {}); };
+defineCard(); window.addEventListener("load", defineCard);
+for (let i = 1; i <= 30; i++) setTimeout(defineCard, i * 500);
+window.customCards = window.customCards || [];
+if (!window.customCards.some((c) => c.type === "farmaci-terapia-card"))
+  window.customCards.push({ type: "farmaci-terapia-card", name: "Terapia (Farmaci di casa)", description: "Piano terapeutico: terapia di oggi, Presa ora, promemoria sul telefono, storico.", preview: false });
+})();
