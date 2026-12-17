@@ -76,6 +76,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .go.arm{background:var(--red);color:#fff;font-size:14px}
 .bell{min-height:32px;padding:0 10px;border-radius:20px;font-size:12px;font-weight:600;white-space:nowrap;flex:none}
 .bell[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.sc{font-size:13px;color:var(--secondary-text-color);border-top:1px dashed var(--divider-color);padding-top:6px;margin-top:2px}.sc b{color:var(--primary-text-color)}
+.lowbar{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--amb) 14%,transparent);color:var(--primary-text-color);font-size:14px}
+.sc.low{color:var(--amb);font-weight:600}.sc.low b{color:inherit}
 .empty{border:2px dashed var(--divider-color);border-radius:14px;padding:24px;text-align:center;color:var(--secondary-text-color)}
 details{margin-top:20px}summary{cursor:pointer;font-weight:700;font-size:17px;min-height:44px;display:flex;align-items:center}
 .day{margin:14px 0 4px;font-weight:700;text-transform:capitalize}.day span{font-weight:400;color:var(--secondary-text-color);font-size:14px;text-transform:none}
@@ -132,6 +135,10 @@ const HTML = `<ha-card>
  <div class="g2">
   <div><label for="eIni">Dal</label><input id="eIni" type="date"></div>
   <div><label for="eFine">Al (vuoto: senza fine)</label><input id="eFine" type="date"></div>
+ </div>
+ <div class="g2">
+  <div><label for="eNotteDa">Notte: niente promemoria dalle</label><input id="eNotteDa" type="time"></div>
+  <div><label for="eNotteA">alle</label><input id="eNotteA" type="time"></div>
  </div>
  <label class="ck"><input type="checkbox" id="eAtt"> Terapia in corso</label>
  <div class="imp">
@@ -219,6 +226,7 @@ class FarmaciTerapiaCard extends HTMLElement {
       const sub = [multi || !(this._config || {}).persona ? this.persona(t.persona) : "", g ? `giorno ${g}${tot ? " di " + tot : ""}` : "", t.fine ? "fino al " + dateLab(t.fine) : "", t.notify ? "" : "senza promemoria"].filter(Boolean).join(" · ");
       return `<section class="ter"><div class="th"><h2>${esc(t.nome)}</h2><span class="sub">${esc(sub)}</span><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
+        ${(() => { const low = t.righe.filter((r) => this.st(r).scorta?.basso).map((r) => r.nome); return low.length ? `<p class="lowbar">Scorte da controllare: <b>${low.map(esc).join(", ")}</b></p>` : ""; })()}
         <div class="grid">${t.righe.map((r) => this.card(t, r)).join("") || '<div class="empty">Nessun farmaco nel piano.</div>'}</div></section>`;
     }).join("") : `<div class="empty">Nessuna terapia in corso. Premi <b>Nuova terapia</b> per impostare un piano.</div>`;
 
@@ -233,7 +241,7 @@ class FarmaciTerapiaCard extends HTMLElement {
     let st = last ? `Ultima: <b>${esc(when(last))}</b>` : "Nessuna presa registrata", cls = "";
     if (s.blocco && s.blocco.until * 1000 > now) { st += `<br>Bloccato fino a <b>${at(s.blocco.until * 1000)}</b>: hai preso ${esc(s.blocco.nome)} ${esc(when(s.blocco.ts * 1000))}`; cls = "warn"; }
     else if (s.max) { st += "<br>Raggiunto il massimo di oggi"; cls = "warn"; }
-    else if (nxt && nxt > now) { st += `<br>Prossima ${r.modo === "ogni" || r.gruppo ? "dalle" : "verso le"} <b>${at(nxt)}</b> (tra ${dur(nxt - now)})`; }
+    else if (nxt && nxt > now) { st += `<br>Prossima ${s.notte ? "alle" : r.modo === "ogni" || r.gruppo ? "dalle" : "verso le"} <b>${at(nxt)}</b> (tra ${dur(nxt - now)})${s.notte ? " · spostata per la notte" : ""}`; }
     else if (nxt && r.avviso) { st += "<br>È ora della prossima presa"; cls = "due"; }
     else if (ear && ear > now) { st += `<br>Non prima delle <b>${at(ear)}</b>`; cls = "warn"; }
     else if (last) st += "<br>Si può prendere ora";
@@ -241,12 +249,23 @@ class FarmaciTerapiaCard extends HTMLElement {
     const dots = tot ? `<div class="dots">${Array.from({ length: Math.max(tot, n) }, (_, i) => `<span class="dot${i < n ? " on" : ""}"></span>`).join("")}<span>oggi ${n} di ${tot}</span></div>` : `<div class="dots"><span>oggi ${n} ${n === 1 ? "presa" : "prese"}</span></div>`;
     const wait = ear && ear > now;
     const btn = wait ? `<button type="button" class="go wait" data-take="${esc(t.id)}|${esc(r.id)}" data-wait="1">Non ancora · ${isToday(ear) ? "dalle " : ""}${at(ear)}</button>` : `<button type="button" class="go" data-take="${esc(t.id)}|${esc(r.id)}">Presa ora</button>`;
-    const item = r.item_id && this.items.find((i) => i.id === r.item_id);
-    const scorta = item && item.pezzi && typeof item.rimasti === "number" ? `<div class="sub">In casa: ${num(item.rimasti)} ${esc(item.unita || "pezzi")}</div>` : "";
+    const scorta = this.scortaHtml(t, r, s.scorta);
     return `<article class="med${r.gruppo ? " al" : ""}${cls === "due" ? " due" : ""}">
       <div class="r1"><div class="cat">${esc(r.nota || (r.gruppo ? "Gruppo " + r.gruppo : r.modo === "bisogno" ? "Al bisogno" : ""))}</div>${r.modo === "bisogno" ? "" : `<button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">Avviso ${r.avviso ? "sì" : "no"}</button>`}</div>
       <h3>${esc(r.nome)}</h3><div class="pos">${esc(posologia(r))}</div>${dots}
       <div class="st ${cls}">${st}</div>${scorta}${btn}</article>`;
+  }
+
+  scortaHtml(t, r, sc) {
+    if (!r.item_id) return r.modo === "bisogno" ? "" : `<div class="sc">Scorte: collega il farmaco di casa nel piano per sapere se basta</div>`;
+    if (!sc) return "";
+    if (sc.unita === null) return `<div class="sc">Scorte: indica i pezzi per confezione di ${esc(r.nome)} tra i farmaci di casa</div>`;
+    const u = `${num(sc.unita)} ${esc(sc.nome_unita)}`;
+    let txt = `In casa: <b>${u}</b>`;
+    if (sc.unita <= 0) txt = `<b>Finito</b>: da ricomprare`;
+    else if (sc.giorni != null) txt += ` · bastano per <b>${sc.giorni < 1 ? "meno di un giorno" : Math.floor(sc.giorni) + (Math.floor(sc.giorni) === 1 ? " giorno" : " giorni")}</b>`;
+    if (sc.mancano) txt += `<br>Fino al ${dateLab(t.fine)} ne mancano ${num(sc.mancano)}`;
+    return `<div class="sc${sc.basso ? " low" : ""}">${txt}</div>`;
   }
 
   renderHist() {
@@ -365,6 +384,8 @@ class FarmaciTerapiaCard extends HTMLElement {
     $("eNome").value = t?.nome || "";
     $("eIni").value = t?.inizio || today();
     $("eFine").value = t?.fine || "";
+    $("eNotteDa").value = t ? (t.notte_da ?? "23:00") : "23:00";
+    $("eNotteA").value = t ? (t.notte_a ?? "07:30") : "07:30";
     $("eAtt").checked = t ? t.attiva : true;
     $("eNote").value = t?.note || "";
     $("eTxt").value = ""; $("eImpMsg").hidden = true; $("eErr").hidden = true;
@@ -385,7 +406,7 @@ class FarmaciTerapiaCard extends HTMLElement {
        <div data-show="ogni bisogno"><label>Ogni quante ore${r.modo === "bisogno" ? " (minimo)" : ""}</label><input data-k="ogni" type="number" min="0.5" max="168" step="0.5" value="${esc(r.ogni ?? "")}"></div>
        <div data-show="orari"><label>Orari (es. 08:00, 20:00)</label><input data-k="orari" value="${esc((r.orari || []).join(", "))}"></div>
        <div><label>Farmaco di casa (scala le scorte)</label><select data-k="item_id"><option value="">—</option>${items.map((it) => opt(it.id, r.item_id, it.nome + (it.conf ? " · " + it.conf.slice(0, 40) : ""))).join("")}</select></div>
-       <div><label>Unità da scalare per presa</label><input data-k="quanto" type="number" min="0" step="0.5" value="${esc(r.quanto ?? "")}" placeholder="es. 1"></div>
+       <div><label>Unità da scalare per presa</label><input data-k="quanto" type="number" min="0" step="0.5" value="${esc(r.quanto ?? "")}" placeholder="dalla dose (es. 2 buste = 2)"></div>
        <div><label>Non insieme a (gruppo)</label><input data-k="gruppo" value="${esc(r.gruppo || "")}" placeholder="es. antidolorifici"></div>
        <div><label>Massimo al giorno</label><input data-k="max_giorno" type="number" min="1" max="48" value="${esc(r.max_giorno ?? "")}"></div>
       </div>
@@ -427,7 +448,7 @@ class FarmaciTerapiaCard extends HTMLElement {
     const bad = this.rows.findIndex((r) => !String(r.nome || "").trim());
     if (bad >= 0) { $("eErr").textContent = "Ogni farmaco del piano deve avere un nome."; $("eErr").hidden = false; return; }
     if ($("eFine").value && $("eIni").value && $("eFine").value < $("eIni").value) { $("eErr").textContent = "La data di fine è prima dell'inizio."; $("eErr").hidden = false; return; }
-    const ter = { ...(this.editT || {}), nome: $("eNome").value.trim(), persona: $("ePers").value, notify: $("eNot").value, inizio: $("eIni").value, fine: $("eFine").value, attiva: $("eAtt").checked, note: $("eNote").value.trim(), righe: this.rows };
+    const ter = { ...(this.editT || {}), nome: $("eNome").value.trim(), persona: $("ePers").value, notify: $("eNot").value, inizio: $("eIni").value, fine: $("eFine").value, notte_da: $("eNotteDa").value, notte_a: $("eNotteA").value, attiva: $("eAtt").checked, note: $("eNote").value.trim(), righe: this.rows };
     try { await this.ws({ type: "farmaci/terapie/save", terapia: ter }); $("ed").close(); this.toast(this.editT ? "Piano aggiornato" : "Terapia creata"); }
     catch (e) { $("eErr").textContent = "Non salvato: " + (e.message || e.code); $("eErr").hidden = false; }
   }

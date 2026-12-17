@@ -37,6 +37,8 @@ Aggiungi alla dashboard la scheda **Terapia** (`type: custom:farmaci-terapia-car
 - **Incolla il piano**: l'AI trasforma il testo di una prescrizione in righe da controllare prima di salvare.
 - **Presa ora** registra data e ora; una presa in anticipo chiede conferma; storico modificabile e copiabile.
 - Sensore **Prossima dose** (`sensor.farmaci_di_casa_prossima_dose`): orario della prossima dose; negli attributi farmaco, dose, persona e l'elenco `da_prendere` delle dosi già dovute, utile per automazioni e riquadri.
+- **Ore notturne** (predefinite 23:00–07:30, modificabili per terapia): niente promemoria; una dose che cadrebbe di notte va prima di dormire (se manca una dose del giorno) o al risveglio. I blocchi tra farmaci dello stesso gruppo restano invariati.
+- **Scorte**: per i farmaci collegati con i pezzi per confezione indicati, la scheda dice quante unità restano, per quanti giorni bastano e quante ne mancano fino alla fine della terapia; l'elenco è anche nell'attributo `scorte_basse` del sensore Prossima dose.
 - **Promemoria sul telefono** all'ora della dose, con i tasti **Presa** e **Tra 15 minuti** nella notifica, anche ad app chiusa.
 
 Le dosi sono quelle che inserisci tu: per dubbi su dosi e combinazioni chiedi al medico o al farmacista.

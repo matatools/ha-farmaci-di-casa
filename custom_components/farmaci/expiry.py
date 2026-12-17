@@ -319,7 +319,16 @@ async def async_parse_plan(hass: HomeAssistant, testo: str, items: list[dict]) -
         if not isinstance(r, dict) or not r.get("nome"):
             continue
         first = norm(str(r["nome"]).split()[0]) if str(r["nome"]).split() else ""
-        match = next((i for i in items if first and norm(i.get("nome", "")).startswith(first[:6])), None)
+        dos = set(re.findall(r"\d{2,4}", str(r["nome"]))) - {"10", "20"}
+
+        def same_strength(i: dict) -> bool:
+            if not dos:
+                return True
+            have = set(re.findall(r"\d{2,4}", i.get("conf", "") + " " + i.get("nome", "")))
+            return bool(dos & have)
+
+        cands = [i for i in items if first and (norm(i.get("nome", "")).startswith(first[:6]) or norm(i.get("nome", ""))[:5] == first[:5])]
+        match = next((i for i in cands if same_strength(i)), None)
         r["item_id"] = match["id"] if match else ""
         out.append(r)
     return {"righe": out}

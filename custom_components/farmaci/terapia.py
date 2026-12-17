@@ -94,8 +94,52 @@ def clean_terapia(t: dict) -> dict:
         "fine": _str(t.get("fine"), 10),
         "attiva": t.get("attiva", True) is not False,
         "note": _str(t.get("note"), 500),
+        # ore notturne: niente promemoria; le dosi che cadrebbero di notte vanno prima di dormire o al risveglio
+        "notte_da": (_orari([t.get("notte_da")]) or ["23:00"])[0] if t.get("notte_da", "23:00") else "",
+        "notte_a": (_orari([t.get("notte_a")]) or ["07:30"])[0] if t.get("notte_a", "07:30") else "",
         "righe": [clean_riga(r) for r in (t.get("righe") or [])][:40],
     }
+
+
+def _dose_num(dose: str) -> float | None:
+    """Quantità per presa dal testo della dose: "2 buste" -> 2, "15-20 gocce" -> 20 (il valore più alto)."""
+    import re  # noqa: PLC0415
+
+    nums = [float(x.replace(",", ".")) for x in re.findall(r"\d+(?:[.,]\d+)?", dose or "")]
+    nums = [n for n in nums if 0 < n < 200]
+    return max(nums) if nums else None
+
+
+def scorta(t: dict, r: dict, item: dict | None, oggi: str) -> dict | None:
+    """Quante unità ci sono in casa per questa riga e per quanti giorni bastano."""
+    if not item:
+        return None
+    pezzi = item.get("pezzi")
+    if not pezzi:
+        return {"unita": None, "nota": "pezzi"}
+    rimasti = item.get("rimasti")
+    if not isinstance(rimasti, (int, float)):
+        rimasti = (item.get("qta") or 1) * pezzi
+    q = r.get("quanto") or _dose_num(r.get("dose", "")) or 1
+    per_giorno = None
+    if r["modo"] == "volte" and r["volte"]:
+        per_giorno = r["volte"] * q
+    elif r["modo"] == "orari" and r["orari"]:
+        per_giorno = len(r["orari"]) * q
+    elif r["modo"] == "ogni" and r["ogni"]:
+        per_giorno = 24 / r["ogni"] * q
+    if r.get("max_giorno") and per_giorno:
+        per_giorno = min(per_giorno, r["max_giorno"] * q)
+    out = {"unita": rimasti, "nome_unita": item.get("unita") or "pezzi", "per_presa": q, "per_giorno": per_giorno, "farmaco": item.get("nome")}
+    if per_giorno:
+        out["giorni"] = round(rimasti / per_giorno, 1)
+        if t.get("fine"):
+            giorni_rest = (datetime.fromisoformat(t["fine"]) - datetime.fromisoformat(oggi)).days + 1
+            serve = max(0, giorni_rest) * per_giorno
+            out["mancano"] = max(0, round(serve - rimasti, 1))
+    # poche scorte: finite, meno di 3 giorni, o non bastano fino alla fine della terapia
+    out["basso"] = rimasti <= 0 or (out.get("giorni") is not None and out["giorni"] < 3) or bool(out.get("mancano"))
+    return out
 
 
 class Terapie:
@@ -199,6 +243,21 @@ class Terapie:
             return 24 / len(r["orari"]) * H
         return None
 
+    @staticmethod
+    def notte(t: dict, ts: float, tz) -> tuple[float, float] | None:
+        """Se ts cade nelle ore notturne della terapia: (inizio, fine) di quella notte, altrimenti None."""
+        da, a = t.get("notte_da", "23:00"), t.get("notte_a", "07:30")
+        if not da or not a or da == a:
+            return None
+        d = datetime.fromtimestamp(ts, tz)
+        hm_da, hm_a = datetime.strptime(da, "%H:%M").time(), datetime.strptime(a, "%H:%M").time()
+        for giorno in (d.date() - timedelta(days=1), d.date()):
+            ini = datetime.combine(giorno, hm_da, tz)
+            fine = datetime.combine(giorno + timedelta(days=1) if hm_a <= hm_da else giorno, hm_a, tz)
+            if ini.timestamp() <= ts < fine.timestamp():
+                return ini.timestamp(), fine.timestamp()
+        return None
+
     def stato(self, now: datetime | None = None) -> dict:
         """Per ogni riga: prese di oggi, ultima, prossima dose, primo momento non in anticipo, blocco."""
         now = now or dt_util.now()
@@ -263,6 +322,18 @@ class Terapie:
                         lr = next(rr for _, rr in membri if rr["id"] == lk["riga"])
                         pick = lr["id"] if lr["avviso"] else next((rr["id"] for _, rr in membri if rr["avviso"]), None)
                     nxt = lk["until"] if lk and pick == r["id"] else None
+                # di notte niente dosi a orario calcolato: prima di dormire se manca una dose di oggi
+                # (e ne è passata almeno metà dell'intervallo), altrimenti al risveglio. Mai prima del blocco del gruppo.
+                if nxt and r["modo"] != "orari":
+                    q = self.notte(t, nxt, now.tzinfo)
+                    if q:
+                        prima = q[0] - 30 * 60
+                        if (r["modo"] == "volte" and not key and n_oggi < r["volte"] and last and st
+                                and prima - last >= st / 2 and prima > ts_now):
+                            nxt = prima
+                        else:
+                            nxt = q[1]
+                        s["notte"] = True
                 if t["inizio"] and nxt and nxt < datetime.fromisoformat(t["inizio"]).replace(tzinfo=now.tzinfo).timestamp():
                     nxt = None
                 s["next"] = nxt
@@ -279,6 +350,9 @@ class Terapie:
                     ear = max(ear or 0, domani.timestamp())
                     s["max"] = True
                 s["earliest"] = ear
+                sc = scorta(t, r, self.farmaci.items.get(r["item_id"]) if r["item_id"] else None, oggi)
+                if sc:
+                    s["scorta"] = sc
         return out
 
     def snapshot(self) -> dict:
@@ -313,6 +387,8 @@ class Terapie:
                 s = stato.get(r["id"]) or {}
                 due = s.get("next")
                 if not r["avviso"] or not due or due > now or due < now - 12 * H:
+                    continue
+                if r["modo"] != "orari" and self.notte(t, now, dt_util.get_default_time_zone()):
                     continue
                 key = f"{r['id']}:{int(due)}"
                 if key in self._notified and not (key in self._snooze and self._snooze[key] <= now):

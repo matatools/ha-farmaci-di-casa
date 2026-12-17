@@ -134,6 +134,7 @@ class DoseSensor(SensorEntity):
         now = dt_util.now()
         oggi = now.date().isoformat()
         prossime, adesso = [], []
+        basse = []
         n_ter = 0
         if ter is not None:
             stato = ter.stato(now)
@@ -144,6 +145,9 @@ class DoseSensor(SensorEntity):
                 st_p = self.hass.states.get(t["persona"]) if self.hass and t["persona"] else None
                 persona = st_p.name if st_p else t["persona"].removeprefix("person.").capitalize()
                 for r in t["righe"]:
+                    sc = (stato.get(r["id"]) or {}).get("scorta") or {}
+                    if sc.get("basso"):
+                        basse.append(f"{r['nome']} ({persona})")
                     nxt = (stato.get(r["id"]) or {}).get("next")
                     if not r["avviso"] or not nxt:
                         continue
@@ -163,6 +167,7 @@ class DoseSensor(SensorEntity):
             "da_prendere": [f"{x['farmaco']} ({x['persona']})" for x in adesso],
             "in_ritardo": len(adesso),
             "terapie_in_corso": n_ter,
+            "scorte_basse": basse,
             "prossime": [{k: v for k, v in x.items() if k != "ts"} for x in prossime[:8]],
         }
         sig = (value, repr(attrs))
