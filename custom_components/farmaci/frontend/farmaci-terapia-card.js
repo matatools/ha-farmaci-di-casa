@@ -113,6 +113,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mopen{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:3px;border-radius:6px}.mopen:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 .rn{font-size:19px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
 .rd{font-size:14px;font-weight:600;color:var(--secondary-text-color)}
+.nolink{font-size:12px;font-weight:700;color:var(--amb);display:flex;gap:4px;align-items:center}
+.nolinkBox{border:1px solid color-mix(in srgb,var(--amb) 45%,transparent);background:color-mix(in srgb,var(--amb) 10%,transparent);border-radius:12px;padding:9px 12px;margin:0 0 10px;font-size:14px;line-height:1.35}
+.linkrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}.linkrow select{flex:1;min-width:180px;min-height:38px;font:inherit;border-radius:10px;border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;padding:0 8px}
+.linkrow button{min-height:38px;border-radius:10px;border:0;background:var(--acc);color:#fff;font-weight:700;padding:0 14px;cursor:pointer}
 .rx{font-size:13px;line-height:1.3;color:var(--secondary-text-color);flex:1}.rx.due{color:var(--red);font-weight:700}.rx.warn{color:var(--amb);font-weight:600}
 .rs{font-size:14px}.rs .due{color:var(--red);font-weight:700}.rs .warn{color:var(--amb);font-weight:600}
 .dots{display:inline-flex;gap:4px;vertical-align:middle;margin-right:6px}.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--acc)}.dots i.on{background:var(--acc)}
@@ -279,6 +283,7 @@ class FarmaciTerapiaCard extends HTMLElement {
       const chiusa = !this.aperte().has(t.id);
       return `<section class="ter${chiusa ? " closed" : ""}" style="--tc:${this.tcol(t)}"><div class="th" data-tog="${esc(t.id)}"><h2><button type="button" class="tog" data-tog="${esc(t.id)}" aria-expanded="${!chiusa}" aria-controls="tb-${esc(t.id)}"><span class="chev" aria-hidden="true"></span>${esc(t.nome)}</button></h2><span class="sub">${esc(sub)}${chiusa ? this.riassunto(t, now) : ""}</span><button type="button" class="ed" data-et="${esc(t.id)}">Modifica</button></div><div class="tb" id="tb-${esc(t.id)}"${chiusa ? " hidden" : ""}>
         ${t.note ? `<p class="sub" style="margin:0 0 10px">${esc(t.note)}</p>` : ""}
+        ${this.nolinkHtml(t)}
         ${this.oggiHtml(t, now)}
         ${this.gruppiHtml(t, now)}
         ${this.scortePanel(t)}
@@ -410,8 +415,25 @@ class FarmaciTerapiaCard extends HTMLElement {
     return `<div class="mt ${cls}" data-md="${esc(t.id)}|${esc(r.id)}" role="group" aria-label="${esc(r.nome)}">
       <button type="button" class="mopen" data-md="${esc(t.id)}|${esc(r.id)}">${cat ? `<span class="cat">${esc(cat)}</span>` : ""}<span class="rn">${esc(r.nome)}</span><span class="rd">${esc([r.dose, freq].filter(Boolean).join(" · "))}</span></button>
       <div class="rs">${dots}</div>
+      ${r.item_id ? "" : `<div class="nolink">⚠ Non collegato ai farmaci in casa</div>`}
       <div class="rx ${cls}">${esc(st)}</div>
       ${btn}</div>`;
+  }
+
+  // righe del piano senza farmaco di casa collegato: le prese non scalano le scorte
+  nolinkHtml(t) {
+    const xs = t.righe.filter((r) => !r.item_id);
+    if (!xs.length) return "";
+    return `<div class="nolinkBox">⚠ <b>${xs.length === 1 ? "1 farmaco non è collegato" : xs.length + " farmaci non sono collegati"} ai farmaci in casa:</b> ${xs.map((r) => esc(r.nome)).join(", ")}. Le prese non scalano le scorte. <span class="sub">Tocca il farmaco per collegarlo.</span></div>`;
+  }
+  // il farmaco di casa che più somiglia alla riga (stesse prime lettere del nome, o stesso principio attivo)
+  suggerisci(r) {
+    const n = (x) => String(x || "").toLowerCase().normalize("NFD").replace(/[^a-z0-9 ]/g, " ").trim();
+    const w = n(r.nome).split(/\s+/)[0] || "";
+    if (w.length < 3) return "";
+    const k = w.slice(0, Math.min(5, w.length));
+    const best = this.items.find((it) => n(it.nome).startsWith(w)) || this.items.find((it) => n(it.nome).split(/\s+/)[0].startsWith(k)) || this.items.find((it) => n(it.pa).includes(w));
+    return best ? best.id : "";
   }
 
   // dettaglio di un farmaco del piano
@@ -427,10 +449,17 @@ class FarmaciTerapiaCard extends HTMLElement {
       <dt>Ultima presa</dt><dd>${last ? esc(when(last)) : "nessuna"}</dd>
       ${st ? `<dt>Stato</dt><dd class="${cls}">${esc(st)}</dd>` : ""}
       ${s.blocco && s.blocco.until * 1000 > now ? `<dt>Gruppo</dt><dd>Hai preso ${esc(s.blocco.nome)} ${esc(when(s.blocco.ts * 1000))}: si sblocca alle ${esc(atN(s.blocco.until * 1000))}</dd>` : ""}
-      <dt>Scorte</dt><dd>${esc(sc.txt)}${sc.fix ? ` <span class="sub">(${esc(sc.fix)})</span>` : ""}</dd>
+      <dt>Scorte</dt><dd>${r.item_id ? `${esc(sc.txt)}${sc.fix ? ` <span class="sub">(${esc(sc.fix)})</span>` : ""}` : this.linkHtml(t, r)}</dd>
       ${r.modo === "bisogno" ? "" : `<dt>Promemoria sul telefono</dt><dd><button type="button" class="bell" data-bell="${esc(t.id)}|${esc(r.id)}" aria-pressed="${!!r.avviso}">${r.avviso ? "Sì · tocca per toglierlo" : "No · tocca per attivarlo"}</button></dd>`}</dl>
       <div class="mops">${btn}<button type="button" data-past="${esc(t.id)}|${esc(r.id)}">Presa a un altro orario</button><button type="button" data-et="${esc(t.id)}">Modifica piano</button></div>`;
     if (!$("md").open) $("md").showModal();
+  }
+
+  linkHtml(t, r) {
+    const sug = this.suggerisci(r), items = [...this.items].sort((a, b) => String(a.nome).localeCompare(String(b.nome)));
+    if (!items.length) return `<span class="nolink">⚠ Non collegato</span> <span class="sub">Non ci sono farmaci in casa: aggiungilo nella scheda Farmaci.</span>`;
+    return `<span class="nolink">⚠ Non collegato ai farmaci in casa</span>${sug ? `<span class="sub">Forse è questo:</span>` : `<span class="sub">Scegli quale dei farmaci in casa è:</span>`}
+      <div class="linkrow"><select id="mdLink"><option value="">— scegli —</option>${items.map((it) => `<option value="${esc(it.id)}"${it.id === sug ? " selected" : ""}>${esc(it.nome + (it.conf ? " · " + it.conf.slice(0, 40) : ""))}</option>`).join("")}</select><button type="button" data-link="${esc(t.id)}|${esc(r.id)}">Collega</button></div>`;
   }
 
   // stato delle scorte di un farmaco del piano: buy (da comprare), soon (in esaurimento), ok, unk (non si sa)
@@ -512,12 +541,23 @@ class FarmaciTerapiaCard extends HTMLElement {
   /* ---------- azioni ---------- */
   async onClick(e) {
     if (e.target === this.$("md") || e.target.closest("[data-mdx]")) return this.$("md").close();
-    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog],[data-past],[data-md],[data-copy],[data-pastt]");
+    const b = e.target.closest("[data-take],[data-bell],[data-et],[data-ep],[data-tog],[data-past],[data-md],[data-copy],[data-pastt],[data-link]");
     if (!b) return;
     if (b.dataset.md) return this.openMd(...b.dataset.md.split("|"));
     if (b.dataset.copy) return this.copy(b.dataset.copy);
     if (b.dataset.pastt) { const t = this.d.terapie.find((x) => x.id === b.dataset.pastt); this.openPresa(null); if (t?.righe[0]) { this.$("pR").value = `${t.id}|${t.righe[0].id}`; this.$("pR").onchange(); } return; }
     const inMd = !!b.closest("#md");
+    if (b.dataset.link) {
+      const [tid, rid] = b.dataset.link.split("|"), item = this.$("mdLink")?.value, t = this.d.terapie.find((x) => x.id === tid);
+      if (!item || !t) { this.toast("Scegli prima il farmaco"); return; }
+      const nome = this.items.find((x) => x.id === item)?.nome || "";
+      try {
+        await this.ws({ type: "farmaci/terapie/save", terapia: { ...t, righe: t.righe.map((r) => (r.id === rid ? { ...r, item_id: item } : r)) } });
+        this.toast(`Collegato a ${nome}: le prese scaleranno le scorte`);
+        setTimeout(() => { if (this.$("md").open) this.openMd(tid, rid); }, 400);
+      } catch (err) { this.toast("Non riuscito: " + (err.message || err.code)); }
+      return;
+    }
     if (inMd && !b.dataset.bell && !(b.dataset.wait && !b.classList.contains("arm"))) this.$("md").close();
     if (b.dataset.past) { const [tid, rid] = b.dataset.past.split("|"); this.openPresa(null); this.$("pR").value = `${tid}|${rid}`; this.$("pR").onchange(); return; }
     if (b.dataset.tog) return this.toggle(b.dataset.tog);
