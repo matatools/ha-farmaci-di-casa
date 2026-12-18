@@ -240,7 +240,7 @@ dialog.scan[open]{display:flex;flex-direction:column}
 [hidden]{display:none!important}
 .ask{width:100%;min-height:48px;justify-content:flex-start;gap:12px;padding:8px 16px;background:#ffd23f;color:#1f1a00;border:0;border-radius:12px;font-weight:700;font-size:16px;text-align:left}
 .ask:hover{background:#ffdc66}.ask small{font-weight:400;font-size:13px;opacity:.8;margin-left:6px}
-#askDlg textarea{min-height:90px;resize:vertical;margin-top:10px}
+#askDlg textarea{min-height:90px;resize:vertical;margin-top:10px}#askClose{margin-right:auto}
 .hint{font-size:14px;color:var(--secondary-text-color);margin:8px 0 0}.hint.small{font-size:12px}
 .ans{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--okBg);font-size:15px;line-height:1.5;white-space:pre-wrap;max-height:45dvh;overflow:auto}
 .ans.err{background:var(--redBg);color:var(--red)}
