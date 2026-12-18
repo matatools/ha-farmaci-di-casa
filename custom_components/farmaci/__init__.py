@@ -20,6 +20,7 @@ from .aifa import AifaDb
 from .leaflet_view import LeafletView
 from .const import DOMAIN, PANEL_URL, SIGNAL_UPDATED, STATIC_URL, STORAGE_KEY, STORAGE_VERSION
 from .terapia import Terapie
+from .foto import Foto
 from .websocket_api import async_register_commands
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
@@ -138,6 +139,7 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     data = FarmaciData(hass)
     await data.async_load()
+    data.foto = Foto(hass)
     hass.data[DOMAIN] = data
     entry.runtime_data = data
     data.terapie = Terapie(hass, data)

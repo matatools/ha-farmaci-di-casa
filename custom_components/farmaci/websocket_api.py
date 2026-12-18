@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import binascii
+
 from typing import Any
 
 import voluptuous as vol
@@ -51,6 +53,7 @@ def async_register_commands(hass: HomeAssistant) -> None:
         ws_subscribe, ws_add, ws_update, ws_delete, ws_lookup, ws_search,
         ws_confezioni, ws_status, ws_refresh, ws_read_expiry, ws_read_pack, ws_suggest_use, ws_ask, ws_take,
         ws_ter_subscribe, ws_ter_save, ws_ter_delete, ws_ter_presa, ws_ter_presa_update, ws_ter_presa_delete, ws_ter_import,
+        ws_foto_get, ws_foto_save,
     ):
         websocket_api.async_register_command(hass, cmd)
 
@@ -331,3 +334,40 @@ async def ws_ter_import(hass, connection, msg) -> None:
     if data is None:
         return _not_ready(connection, msg)
     connection.send_result(msg["id"], await async_parse_plan(hass, msg["testo"], list(data.items.values())))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "farmaci/foto_get", vol.Required("item_id"): str})
+@websocket_api.async_response
+async def ws_foto_get(hass, connection, msg) -> None:
+    """Foto della confezione di un farmaco (data URL jpeg), oppure null."""
+    data = _data(hass)
+    if data is None:
+        return _not_ready(connection, msg)
+    try:
+        connection.send_result(msg["id"], {"data": await data.foto.leggi(msg["item_id"])})
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "farmaci/foto_save",
+        vol.Required("item_id"): str,
+        vol.Optional("data"): vol.All(str, vol.Length(max=3_000_000)),
+    }
+)
+@websocket_api.async_response
+async def ws_foto_save(hass, connection, msg) -> None:
+    """Salva la foto della confezione; senza "data" la toglie."""
+    data = _data(hass)
+    if data is None:
+        return _not_ready(connection, msg)
+    try:
+        if msg.get("data"):
+            await data.foto.salva(msg["item_id"], msg["data"])
+        else:
+            await data.foto.togli(msg["item_id"])
+    except (ValueError, binascii.Error) as err:
+        connection.send_error(msg["id"], "invalid", str(err))
+        return
+    connection.send_result(msg["id"], {"ok": True})

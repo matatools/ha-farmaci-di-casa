@@ -268,7 +268,7 @@ dialog.scan[open]{display:flex;flex-direction:column}
 .chip b{font-weight:800;margin-left:2px}
 #det .pill.x{color:var(--red)}#det .pill.s{color:var(--amb)}#det .pill.f{color:var(--secondary-text-color)}
 #det .uz{font-size:16px;margin:8px 0}#det a{color:var(--acc);font-weight:600;text-underline-offset:3px}
-#det .dw{padding:18px 20px 20px}#det .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+#det .dw{padding:18px 20px 20px}.dfoto{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:8px 0}.dfoto img{max-width:100%;max-height:220px;border-radius:12px;border:1px solid var(--divider-color,#ddd);object-fit:contain;background:#fff}.dfoto .fbt{display:inline-flex;align-items:center;min-height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--divider-color,#bbb);font-weight:600;cursor:pointer}#det .dh{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
 #det h2{margin:0;font-size:26px;font-weight:800;line-height:1.15}
 #det .x{min-width:44px;min-height:44px;padding:0;font-size:18px;border-radius:50%}
 #det dl{margin:12px 0;font-size:14px}#det dt{color:var(--secondary-text-color);margin-top:8px}#det dd{margin:2px 0 0}
@@ -399,7 +399,7 @@ const HTML = `
 class FarmaciCard extends HTMLElement {
   constructor() {
     super();
-    this.items = [];
+    this.items = []; this._foto = {};
     this.filter = "all";
     this.sortBy = "scad"; this.sortDir = 1;
     this.editId = null;
@@ -434,7 +434,7 @@ class FarmaciCard extends HTMLElement {
     $("scanStop").onclick = () => this.stopScan();
     $("scan").addEventListener("close", () => this.stopScan());
     $("shot").onclick = () => this.takeShot();
-    $("addBtn").onclick = () => this.openForm(null);
+    $("addBtn").onclick = () => { this._fotoNuova = null; this.openForm(null); };
     $("askBtn").onclick = () => { $("askA").hidden = true; $("askQ").value = ""; $("askDlg").showModal(); $("askQ").focus(); };
     $("askClose").onclick = () => $("askDlg").close();
     $("askFrm").onsubmit = (e) => { e.preventDefault(); this.ask(); };
@@ -619,6 +619,7 @@ class FarmaciCard extends HTMLElement {
       }
       if (!found.dm && !found.c39) { const t = zxTiles(Z, im, ["DATA_MATRIX"]); if (t) found.dm = t; }
       const shot = canvasJpeg(toCanvas(im, im.width, im.height, 1600));
+      this._fotoNuova = { data: toCanvas(im, im.width, im.height, 900).toDataURL("image/jpeg", 0.82), t: Date.now() };
       this.busy(null);
       if (!Object.keys(found).length) {
         if (this.aiEntity) { await this.fromPack(shot); return; }
@@ -846,7 +847,11 @@ class FarmaciCard extends HTMLElement {
     this.$("dlg").close();
     try {
       if (id) await this.ws({ type: "farmaci/update", item_id: id, item: v });
-      else await this.ws({ type: "farmaci/add", item: v });
+      else {
+        const nuovo = await this.ws({ type: "farmaci/add", item: v });
+        const f = this._fotoNuova; this._fotoNuova = null;
+        if (f && Date.now() - f.t < 20 * 60e3 && nuovo?.id) this.ws({ type: "farmaci/foto_save", item_id: nuovo.id, data: f.data }).then(() => { this._foto[nuovo.id] = f.data; }).catch(() => {});
+      }
       this.toast(id ? "Modificato" : "Aggiunto");
     } catch (e) { this.toast("Salvataggio non riuscito: " + (e.message || e.code)); }
   }
@@ -943,6 +948,7 @@ class FarmaciCard extends HTMLElement {
     const s = status(it), take = (it.pezzi || parsePack(it.conf)) && !finished(it), df = dosForma(it.conf);
     $("detBody").innerHTML = `<div class="dh"><div><h2 id="detN">${esc(bel(it.nome))}</h2>${df ? `<div class="t-d">${esc(df)}</div>` : ""}</div><button type="button" class="x" data-x aria-label="Chiudi">✕</button></div>
       <p><span class="pill ${s[0]}">${esc(s[1])}</span></p>
+      <div class="dfoto" id="dFoto">${this._foto[id] ? `<img src="${this._foto[id]}" alt="Confezione">` : ""}<label class="fbt">📷 ${this._foto[id] ? "Cambia foto" : "Foto della confezione"}<input type="file" accept="image/*" capture="environment" class="vh" id="dFotoIn"></label></div>
       ${it.uso ? `<p class="uz">${esc(it.uso)}</p>` : ""}
       ${this.qtyHtml(it) || `<div class="sub">${esc(qtaCorta(it))}</div>`}
       <dl>${it.conf ? `<dt>Confezione</dt><dd>${esc(frase(it.conf))}</dd>` : ""}${it.pa ? `<dt>Principio attivo</dt><dd>${esc(frase(it.pa).toLowerCase())}</dd>` : ""}${it.note ? `<dt>Note</dt><dd>${esc(it.note)}</dd>` : ""}</dl>
@@ -950,6 +956,19 @@ class FarmaciCard extends HTMLElement {
       <div class="ops">${take ? `<button type="button" class="take" data-t="${esc(it.id)}">Preso</button>` : ""}<button type="button" data-e="${esc(it.id)}">Modifica</button><button type="button" class="dang" data-d="${esc(it.id)}">Elimina</button></div>`;
     if (!$("det").open) $("det").showModal();
     this.signLeaflets($("detBody"));
+    if (!(id in this._foto)) {
+      this._foto[id] = "";
+      this.ws({ type: "farmaci/foto_get", item_id: id }).then((r) => { this._foto[id] = r.data || ""; if (r.data && this.detId === id) this.openDet(id, true); }).catch(() => {});
+    }
+    $("dFotoIn").onchange = async (e) => {
+      const f = e.target.files[0]; e.target.value = "";
+      if (!f) return;
+      try {
+        const im = await createImageBitmap(f), data = toCanvas(im, im.width, im.height, 900).toDataURL("image/jpeg", 0.82);
+        await this.ws({ type: "farmaci/foto_save", item_id: id, data });
+        this._foto[id] = data; this.openDet(id, true); this.toast("Foto salvata");
+      } catch (err) { this.toast("Foto non salvata: " + (err.message || err.code || "")); }
+    };
   }
 
   tableHtml(vis) {
