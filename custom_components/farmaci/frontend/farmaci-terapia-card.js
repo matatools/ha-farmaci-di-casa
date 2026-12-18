@@ -72,7 +72,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .rias{display:block;width:fit-content;margin-top:10px;font-weight:600;background:#ffd84a;color:#1c1c1c;border-radius:8px;padding:2px 8px}.rias.due{background:#fff;color:var(--red);border-radius:8px;padding:2px 8px}
 .sub{font-size:14px;color:var(--secondary-text-color)}
 #next{border-radius:14px;padding:12px 14px;background:#ffd84a;color:#1c1c1c;border-left:6px solid var(--tc,#b58900)}#next:empty{display:none}
-#next.due{background:var(--red);color:#fff;border-left-color:var(--red)}
+#next.due{background:var(--card-background-color);color:var(--primary-text-color);border:3px solid var(--red);padding:0;overflow:hidden}
+#next.due .nhead{background:var(--red);color:#fff;padding:10px 14px;font-size:15px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+#next.due .nhead .cnt{background:#fff;color:var(--red);border-radius:999px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;padding:0 6px}
+#next.due .nbody{padding:4px 14px 12px}
+#next .pname{margin:12px 0 4px;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--secondary-text-color);display:flex;align-items:center;gap:6px}
+#next .nrow{display:flex;align-items:center;gap:12px;padding:10px 12px;margin-top:8px;border-radius:12px;background:color-mix(in srgb,var(--red) 7%,transparent);border-left:6px solid var(--tc,var(--red))}
+#next .ninfo{flex:1;min-width:0}#next .nn{display:block;font-size:21px;line-height:1.2}
+#next .nd{display:block;font-size:15px;margin-top:2px}#next .nt{display:block;font-size:13px;color:var(--secondary-text-color);margin-top:2px}
+#next .late{display:inline-block;white-space:nowrap;background:var(--red);color:#fff;border-radius:6px;padding:1px 7px;font-weight:700;font-size:12px;margin-left:6px}#next .late:first-child{margin-left:0}
+#next.due .now-go{background:var(--red);color:#fff}
+#next .tlist{margin-top:12px;padding-top:8px;border-top:1px solid color-mix(in srgb,currentColor 20%,transparent)}
+#next .tlab{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin-bottom:2px}
+#next .trow{display:flex;align-items:center;gap:8px;font-size:15px;padding:3px 0}#next .trow .tt{min-width:52px;font-variant-numeric:tabular-nums}#next .trow .tp{opacity:.75}
 #next .lab{font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;opacity:.85}
 #next .what{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:6px}
 #next .big{display:block;font-size:24px;line-height:1.15}#next .what span{display:block;font-size:15px;opacity:.92}
@@ -327,15 +339,19 @@ class FarmaciTerapiaCard extends HTMLElement {
     this._late = late.length > 0; this._first = (late[0] || rest[0] || {}).t || null;
     // con più terapie: pallino del colore della terapia e suo nome sotto il farmaco
     const tn = (x) => `<span class="tn">${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}per <b>${esc(this.persona(x.t.persona))}</b>${att.length > 1 ? ` · ${esc(x.t.nome)}` : ""}</span>`;
-    const poi = (xs) => xs.slice(0, 2).map((x) => `${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}<b>${esc(x.r.nome)}</b>${who(x)} ${x.notte ? "stanotte alle " : isToday(x.d) ? "alle " : ""}<b>${x.notte ? hm(x.d) : at(x.d)}</b>${x.pd ? " (prima di dormire)" : ""}`).join(" · ");
+    // dopo: elenco ordinato per orario, una riga per dose
+    const poiList = (xs) => `<div class="tlist"><div class="tlab">Poi</div>${xs.slice(0, 3).map((x) => `<div class="trow"><b class="tt">${x.notte ? "stanotte " + hm(x.d) : isToday(x.d) ? hm(x.d) : at(x.d)}</b>${att.length > 1 ? `<i class="tdot" style="--tc:${this.tcol(x.t)}"></i>` : ""}<b>${esc(x.r.nome)}</b>${this.multi ? `<span class="tp">· ${esc(this.persona(x.t.persona))}</span>` : ""}${x.pd ? `<span class="tp">(prima di dormire)</span>` : ""}</div>`).join("")}</div>`;
     if (late.length) {
-      return `<div class="lab">Adesso</div>${late.map((x) => `<div class="what"><div><b class="big">${esc(x.r.nome)}</b>${tn(x)}<span>${esc(x.r.dose || "")}${x.d < now - 15 * 60e3 ? ` · dalle ${hm(x.d)}` : ""}</span></div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`).join("")}
-        ${rest.length ? `<div class="then">Poi: ${poi(rest)}</div>` : ""}`;
+      // raggruppate per persona, ognuna con il suo pulsante
+      const pers = [...new Set(late.map((x) => x.t.persona))];
+      const row = (x) => `<div class="nrow" style="--tc:${this.tcol(x.t)}"><div class="ninfo"><b class="nn">${esc(x.r.nome)}</b><span class="nd">${esc(x.r.dose || "")}</span>${att.length > 1 || x.d < now - 15 * 60e3 ? `<span class="nt">${att.length > 1 ? esc(x.t.nome) : ""}${x.d < now - 15 * 60e3 ? `<span class="late">⏱ dalle ${hm(x.d)}</span>` : ""}</span>` : ""}</div><button type="button" class="now-go" data-take="${esc(x.t.id)}|${esc(x.r.id)}">Presa</button></div>`;
+      return `<div class="nhead">⏰ Da prendere adesso <span class="cnt">${late.length}</span></div><div class="nbody">${pers.map((p) => `${this.multi || pers.length > 1 ? `<div class="pname">👤 Per ${esc(this.persona(p))}</div>` : ""}${late.filter((x) => x.t.persona === p).map(row).join("")}`).join("")}
+        ${rest.length ? poiList(rest) : ""}</div>`;
     }
     if (rest.length) {
       const x = rest[0];
       return `<div class="lab">Prossima dose</div><div class="what"><div><b class="big">${esc(x.r.nome)}</b>${tn(x)}<span>${esc(x.r.dose || "")}</span></div><div class="when"><b>${x.notte ? hm(x.d) : at(x.d)}</b><span>${x.notte ? "stanotte · " : x.pd ? "prima di dormire · " : ""}tra ${dur(x.d - now)}</span></div></div>
-        ${rest.length > 1 ? `<div class="then">Poi: ${poi(rest.slice(1))}</div>` : ""}`;
+        ${rest.length > 1 ? poiList(rest.slice(1)) : ""}`;
     }
     this._late = false; this._first = null;
     return `<div class="lab">Prossima dose</div><div class="what"><div><span>Nessuna dose in programma. Gli orari partono dalla prima presa di ogni farmaco.</span></div></div>`;
