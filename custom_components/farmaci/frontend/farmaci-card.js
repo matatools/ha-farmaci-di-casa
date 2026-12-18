@@ -240,6 +240,9 @@ dialog.scan[open]{display:flex;flex-direction:column}
 [hidden]{display:none!important}
 .ask{width:100%;min-height:48px;justify-content:flex-start;gap:12px;padding:8px 16px;background:#ffd23f;color:#1f1a00;border:0;border-radius:12px;font-weight:700;font-size:16px;text-align:left}
 .ask:hover{background:#ffdc66}.ask small{font-weight:400;font-size:13px;opacity:.8;margin-left:6px}
+#tdlg{max-width:440px}#tdlg .fb button[value=no]{margin-right:auto}.tdl{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.tdl button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;width:100%;min-height:56px;padding:10px 14px;border-radius:12px;border:2px solid var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent);color:inherit;font:inherit;cursor:pointer}
+.tdl button b{font-size:1.05em}.tdl button span{font-size:.88em;opacity:.8}
 #askDlg textarea{min-height:90px;resize:vertical;margin-top:10px}#askClose{margin-right:auto}
 .hint{font-size:14px;color:var(--secondary-text-color);margin:8px 0 0}.hint.small{font-size:12px}
 .ans{margin-top:14px;padding:12px 14px;border-radius:12px;background:var(--okBg);font-size:15px;line-height:1.5;white-space:pre-wrap;max-height:45dvh;overflow:auto}
@@ -375,6 +378,9 @@ const HTML = `
 </form></dialog>
 
 <dialog id="det" aria-labelledby="detN"><div class="dw" id="detBody"></div></dialog>
+<dialog id="tdlg"><form method="dialog"><h2 id="tdN">Segnare anche in una terapia?</h2><p class="sub" id="tdTxt"></p>
+ <div class="tdl" id="tdList"></div>
+ <div class="fb"><button value="no">Annulla</button><button value="solo">Solo dai farmaci in casa</button></div></form></dialog>
 <dialog id="cdlg"><form method="dialog"><h2>Eliminare?</h2><p id="cTxt"></p>
  <div class="fb"><button value="no">Annulla</button><button value="yes" class="pri" style="background:var(--error-color);border-color:var(--error-color)">Elimina</button></div></form></dialog>
 
@@ -428,6 +434,8 @@ class FarmaciCard extends HTMLElement {
     if (ttl === false || ttl === "") $("top").hidden = true; else if (ttl) $("ttl").textContent = ttl;
     farmaciSubscribe(this, "farmaci/subscribe", (m) => { this.items = m.items || []; this.render(); },
       () => { if (!this.items.length) $("list").innerHTML = '<div class="empty">Home Assistant si sta avviando, attendo l’integrazione Farmaci…</div>'; });
+    // terapie: servono per proporre "segnalo anche in terapia?" quando si preme Preso
+    farmaciSubscribe(this, "farmaci/terapie/subscribe", (m) => { this.ter = m; });
     this.loadStatus();
 
     $("scanBtn").onclick = () => this.startScan("code");
@@ -1004,7 +1012,43 @@ class FarmaciCard extends HTMLElement {
     return out.join("");
   }
 
+  // righe di terapie in corso che usano questo farmaco
+  righeTerapia(id) {
+    const oggi = new Date().toISOString().slice(0, 10), out = [];
+    for (const t of this.ter?.terapie || []) {
+      if (!t.attiva || (t.inizio && t.inizio > oggi) || (t.fine && t.fine < oggi)) continue;
+      for (const r of t.righe || []) if (r.item_id === id) out.push({ t, r });
+    }
+    return out;
+  }
+  // Preso: se il farmaco è in una terapia, chiede dove segnarlo
   async take(id) {
+    const it = this.items.find((x) => x.id === id);
+    if (!it) return;
+    const righe = this.righeTerapia(id);
+    if (!righe.length) return this.takeSolo(id);
+    const d = this.$("tdlg"), chi = (p) => this._hass.states[p]?.attributes?.friendly_name || (p || "").replace("person.", "");
+    this.$("tdN").textContent = `${bel(it.nome)}: segnare in una terapia?`;
+    this.$("tdTxt").textContent = "Segnandolo in terapia, la dose compare nello storico e viene scalata dai farmaci in casa.";
+    this.$("tdList").innerHTML = righe.map(({ t, r }, i) => `<button value="t${i}"><b>${esc(t.nome)} · ${esc(chi(t.persona))}</b><span>${esc([r.dose, r.nota].filter(Boolean).join(" · "))}</span></button>`).join("");
+    d.returnValue = "";
+    d.onclose = () => {
+      const v = d.returnValue;
+      if (v === "solo") this.takeSolo(id);
+      else if (/^t\d+$/.test(v)) this.takeTerapia(it, righe[+v.slice(1)]);
+    };
+    d.showModal();
+  }
+  async takeTerapia(it, { t, r }) {
+    try {
+      if (!it.pezzi) { const p = parsePack(it.conf); if (p) await this.ws({ type: "farmaci/update", item_id: it.id, item: { pezzi: p.pezzi, unita: it.unita || p.unita } }); }
+      const p = await this.ws({ type: "farmaci/terapie/presa", terapia_id: t.id, riga_id: r.id });
+      const dopo = p.scorta?.dopo;
+      const resto = dopo && typeof dopo.rimasti === "number" ? (dopo.rimasti > 0 ? `, restano ${num(dopo.rimasti)}` : ", confezioni finite") : "";
+      this.toast(`${bel(it.nome)}: segnato in ${t.nome}${resto}`, () => this.ws({ type: "farmaci/terapie/presa_delete", presa_id: p.id, undo: true }).then(() => this.toast("Annullato")).catch(() => {}));
+    } catch (e) { this.toast("Non riuscito: " + (e.message || e.code)); }
+  }
+  async takeSolo(id) {
     const it = this.items.find((x) => x.id === id);
     if (!it) return;
     const prev = { rimasti: typeof it.rimasti === "number" ? it.rimasti : null, qta: it.qta, aperto: it.aperto || "" };
