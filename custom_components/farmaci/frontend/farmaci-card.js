@@ -178,7 +178,7 @@ function zxTiles(Z, im, formats) {
 
 const CSS = `
 :host{display:block;color:var(--primary-text-color);--acc:#00875a;--accInk:#fff;--red:var(--error-color,#d1242f);--amb:var(--warning-color,#c77700);--redBg:color-mix(in srgb,var(--red) 12%,var(--card-background-color,#fff));--ambBg:color-mix(in srgb,var(--amb) 14%,var(--card-background-color,#fff));--okBg:color-mix(in srgb,var(--acc) 14%,var(--card-background-color,#fff))}
-ha-card{overflow:hidden}
+ha-card{overflow:hidden;border:3px solid var(--acc);border-radius:16px}
 .head{background:var(--acc);color:var(--accInk);padding:20px 16px;display:grid;gap:14px}
 .top{display:flex;align-items:center;gap:12px}
 .cross{width:36px;height:36px;flex:none}
